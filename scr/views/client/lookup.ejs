@@ -1,0 +1,174 @@
+<%- include('../partials/client-header') %>
+
+<%
+  const searchQuery = (typeof q !== 'undefined' && q) ? q : (typeof query !== 'undefined' && query ? query : '');
+  const safeBookings = (typeof bookings !== 'undefined' && Array.isArray(bookings)) ? bookings : [];
+
+  const fmtMoney = (typeof formatCurrency === 'function')
+    ? formatCurrency
+    : (n) => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+
+  const fmtDate = (typeof formatDateTime === 'function')
+    ? formatDateTime
+    : (d) => d ? new Date(d).toLocaleString('vi-VN') : '—';
+
+  function renderStatusBadge(status, isOverdue) {
+    const st = String(status || 'PENDING').toUpperCase();
+    if (st === 'PENDING') return { cls: 'bg-warning text-dark', icon: 'bi-hourglass-split', label: 'Chờ duyệt đặt thuê' };
+    if (st === 'APPROVED' || st === 'CONFIRMED') return { cls: 'bg-info text-dark', icon: 'bi-check2-circle', label: 'Đã duyệt - Chờ bàn giao' };
+    if (st === 'HANDED_OVER' || st === 'ACTIVE' || st === 'RENTING') {
+      return isOverdue
+        ? { cls: 'bg-danger text-white', icon: 'bi-exclamation-triangle-fill', label: 'Đang thuê (Quá hạn trả)' }
+        : { cls: 'bg-primary text-white', icon: 'bi-camera-reels-fill', label: 'Đang bàn giao cho thuê' };
+    }
+    if (st === 'RETURNED') return { cls: 'bg-secondary text-white', icon: 'bi-box-arrow-in-down-left', label: 'Đã nhận lại máy' };
+    if (st === 'COMPLETED') return { cls: 'bg-success text-white', icon: 'bi-patch-check-fill', label: 'Hoàn tất & Đã tất toán cọc' };
+    if (st === 'CANCELLED') return { cls: 'bg-dark text-white', icon: 'bi-x-octagon', label: 'Đã hủy phiếu' };
+    return { cls: 'bg-secondary text-white', icon: 'bi-info-circle', label: st };
+  }
+%>
+
+<!-- Header & Thanh tìm kiếm tra cứu -->
+<section class="py-5 text-white" style="background: linear-gradient(135deg, #090d16 0%, #1e293b 100%);">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-9 text-center">
+        <span class="badge bg-warning text-dark px-3 py-1 rounded-pill mb-2">
+          <i class="bi bi-qr-code-scan me-1"></i>TRA CỨU ĐIỆN TỬ MINH BẠCH
+        </span>
+        <h2 class="fw-bolder mb-2">Tra Cứu Phiếu Thuê & Biên Bản Bàn Giao Thiết Bị</h2>
+        <p class="text-light text-opacity-75 small mb-4">
+          Nhập <strong>Mã phiếu thuê</strong>, <strong>Số điện thoại</strong> hoặc <strong>Số CCCD</strong> để xem chi tiết danh sách Serial máy được cấp, biên bản checklist lúc giao/trả và lịch sử hoàn tiền cọc.
+        </p>
+
+        <div class="card border-0 shadow-lg rounded-4 p-3 p-md-4 text-dark text-start">
+          <form action="/lookup" method="GET" class="row g-2 align-items-center">
+            <div class="col-md-9">
+              <div class="input-group input-group-lg">
+                <span class="input-group-text bg-light border-end-0 text-warning"><i class="bi bi-search"></i></span>
+                <input type="text"
+                       name="q"
+                       id="lookupInput"
+                       value="<%= searchQuery %>"
+                       class="form-control border-start-0"
+                       placeholder="Nhập Mã phiếu (VD: BK-20261016-002), SĐT (0909123456) hoặc CCCD...">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <button type="submit" class="btn btn-amber btn-lg w-100 fw-bold rounded-3">
+                <i class="bi bi-search me-1"></i>Tra cứu ngay
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Kết quả tra cứu -->
+<section class="py-4">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <h5 class="fw-bold mb-0">
+          <% if (searchQuery) { %>
+            Kết quả tra cứu cho: <span class="text-primary">"<%= searchQuery %>"</span> (<%= safeBookings.length %> phiếu)
+          <% } else { %>
+            Danh sách phiếu thuê gần đây (<%= safeBookings.length %> phiếu)
+          <% } %>
+        </h5>
+      </div>
+      <% if (searchQuery) { %>
+        <a href="/lookup" class="btn btn-outline-secondary btn-sm rounded-3">
+          <i class="bi bi-x-circle me-1"></i>Xóa từ khóa lọc
+        </a>
+      <% } %>
+    </div>
+
+    <% if (safeBookings.length === 0) { %>
+      <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+        <div class="mx-auto mb-3 rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 68px; height: 68px;">
+          <i class="bi bi-journal-x fs-2 text-secondary"></i>
+        </div>
+        <h5 class="fw-bold">Không tìm thấy phiếu thuê nào</h5>
+        <p class="text-muted small mb-3">
+          Vui lòng kiểm tra lại Mã phiếu thuê, Số điện thoại hoặc Số CCCD đã dùng khi đặt lịch thuê.
+        </p>
+      </div>
+    <% } else { %>
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark small text-uppercase">
+              <tr>
+                <th class="ps-4 py-3">Mã phiếu thuê</th>
+                <th>Khách hàng & SĐT</th>
+                <th>Thời gian Nhận – Trả</th>
+                <th>Trạng thái phiếu</th>
+                <th>Tổng phí thuê</th>
+                <th>Tiền cọc</th>
+                <th>Phí phát sinh</th>
+                <th class="text-end pe-4">Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody class="small">
+              <% safeBookings.forEach(b => {
+                const now = new Date();
+                const endDt = b.end_at ? new Date(b.end_at) : null;
+                const isOverdue = Boolean(b.is_overdue) || ((b.status === 'HANDED_OVER' || b.status === 'ACTIVE') && endDt && endDt < now);
+                const badge = renderStatusBadge(b.status, isOverdue);
+                const extraFee = Number(b.late_fee || 0) + Number(b.damage_fee || 0);
+              %>
+                <tr>
+                  <td class="ps-4 py-3">
+                    <a href="/booking-detail/<%= b.booking_code %>" class="fw-bolder text-dark text-decoration-none font-monospace fs-6">
+                      <%= b.booking_code %>
+                    </a>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                      <%= b.rental_days || 1 %> ngày thuê
+                    </div>
+                  </td>
+                  <td>
+                    <div class="fw-bold text-dark"><%= b.customer_name || b.full_name || 'Khách thuê' %></div>
+                    <div class="text-secondary"><i class="bi bi-telephone me-1"></i><%= b.customer_phone || b.phone || '—' %></div>
+                  </td>
+                  <td>
+                    <div><span class="badge bg-success-subtle text-success me-1">Nhận:</span> <%= fmtDate(b.start_at) %></div>
+                    <div class="mt-1"><span class="badge bg-danger-subtle text-danger me-1">Trả:</span> <%= fmtDate(b.end_at) %></div>
+                  </td>
+                  <td>
+                    <span class="badge <%= badge.cls %> px-2 py-1 rounded-pill">
+                      <i class="bi <%= badge.icon %> me-1"></i><%= badge.label %>
+                    </span>
+                    <% if (isOverdue) { %>
+                      <div class="text-danger fw-bold mt-1" style="font-size: 0.72rem;">
+                        <i class="bi bi-alarm-fill me-1"></i>Cảnh báo: Đã quá giờ hẹn trả!
+                      </div>
+                    <% } %>
+                  </td>
+                  <td class="fw-bold text-primary"><%= fmtMoney(b.total_rental_fee || b.rental_fee || 0) %></td>
+                  <td class="fw-semibold text-dark"><%= fmtMoney(b.total_deposit || b.deposit_amount || 0) %></td>
+                  <td>
+                    <% if (extraFee > 0) { %>
+                      <span class="fw-bold text-danger"><%= fmtMoney(extraFee) %></span>
+                    <% } else { %>
+                      <span class="text-muted">0 ₫</span>
+                    <% } %>
+                  </td>
+                  <td class="text-end pe-4">
+                    <a href="/booking-detail/<%= b.booking_code %>" class="btn btn-amber btn-sm px-3 py-1 rounded-3">
+                      <i class="bi bi-file-earmark-medical me-1"></i>Xem biên bản
+                    </a>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% } %>
+  </div>
+</section>
+
+<%- include('../partials/client-footer') %>

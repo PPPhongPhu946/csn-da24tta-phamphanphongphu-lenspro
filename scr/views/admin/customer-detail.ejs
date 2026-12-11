@@ -1,0 +1,228 @@
+<%- include('../partials/admin-header') %>
+<%
+    const c = typeof customer !== 'undefined' && customer ? customer : {};
+    const bookingList = typeof bookings !== 'undefined' && Array.isArray(bookings) ? bookings : [];
+    const paymentList = typeof payments !== 'undefined' && Array.isArray(payments) ? payments : [];
+
+    const totalSpent = bookingList
+        .filter(b => b.status !== 'CANCELLED')
+        .reduce((sum, b) => sum + Number(b.total_rental_fee || 0) + Number(b.total_late_fee || 0) + Number(b.total_damage_fee || 0), 0);
+%>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb small mb-1">
+                <li class="breadcrumb-item"><a href="/admin/customers" class="text-decoration-none">Quản lý Khách hàng</a></li>
+                <li class="breadcrumb-item active" aria-current="page"><%= c.full_name %></li>
+            </ol>
+        </nav>
+        <h2 class="h4 fw-bold mb-0">
+            <i class="bi bi-person-vcard-fill text-primary me-2"></i>Hồ sơ Chi tiết &amp; Lịch sử Thuê của Khách: <span class="text-primary"><%= c.full_name %></span>
+        </h2>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/admin/bookings/new?customer_id=<%= c.id %>" class="btn btn-primary fw-semibold">
+            <i class="bi bi-plus-circle-fill me-1"></i>Lập phiếu thuê cho khách này
+        </a>
+        <a href="/admin/customers" class="btn btn-outline-secondary fw-semibold">
+            <i class="bi bi-arrow-left me-1"></i>Danh sách khách hàng
+        </a>
+    </div>
+</div>
+
+<!-- KHỐI 1: THÔNG TIN HỒ SƠ KHÁCH HÀNG & FORM CẬP NHẬT NHANH -->
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-5">
+        <div class="card-admin p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-person-Lines-fill text-primary me-2"></i>Cập nhật Hồ sơ Khách hàng</h5>
+            <form action="/admin/customers/<%= c.id %>/update" method="POST">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Họ và tên khách hàng</label>
+                    <input type="text" name="full_name" class="form-control fw-bold" value="<%= c.full_name || '' %>" required>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Số điện thoại</label>
+                        <input type="text" name="phone" class="form-control" value="<%= c.phone || '' %>" required>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Số CCCD / CMND</label>
+                        <input type="text" name="id_card" class="form-control code-badge" value="<%= c.id_card || '' %>">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Email</label>
+                    <input type="email" name="email" class="form-control" value="<%= c.email || '' %>">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Địa chỉ</label>
+                    <input type="text" name="address" class="form-control" value="<%= c.address || '' %>">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Ghi chú tín nhiệm</label>
+                    <textarea name="notes" class="form-control" rows="2"><%= c.notes || '' %></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>Lưu thông tin khách hàng
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <!-- Thẻ tổng quan khách hàng -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-4">
+                <div class="card-admin p-3 border-start border-4 border-primary">
+                    <div class="small text-muted">Tổng số phiếu thuê</div>
+                    <div class="h3 fw-bold text-primary mb-0"><%= bookingList.length %> <small class="fs-6 text-muted">phiếu</small></div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="card-admin p-3 border-start border-4 border-success">
+                    <div class="small text-muted">Tổng chi tiêu thuê máy</div>
+                    <div class="h4 fw-bold text-success mb-0"><%= formatCurrency(totalSpent) %></div>
+                </div>
+            </div>
+            <div class="col-sm-4">
+                <div class="card-admin p-3 border-start border-4 border-info">
+                    <div class="small text-muted">Số giao dịch thu/chi</div>
+                    <div class="h3 fw-bold text-dark mb-0"><%= paymentList.length %> <small class="fs-6 text-muted">lần</small></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bảng Lịch sử giao dịch tiền & cọc của khách (payments) -->
+        <div class="card-admin overflow-hidden">
+            <div class="p-3 px-4 border-bottom bg-light">
+                <h6 class="fw-bold mb-0"><i class="bi bi-wallet2 text-success me-2"></i>Lịch sử Giao dịch Tiền thuê &amp; Tiền cọc (<%= paymentList.length %>)</h6>
+            </div>
+            <div class="table-responsive" style="max-height: 330px;">
+                <table class="table table-sm table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Mã phiếu</th>
+                            <th>Loại giao dịch</th>
+                            <th>Phương thức</th>
+                            <th class="text-end">Số tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (paymentList.length === 0) { %>
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">Chưa có giao dịch tài chính nào.</td>
+                        </tr>
+                        <% } %>
+                        <% paymentList.forEach(pm => { %>
+                        <tr>
+                            <td class="small text-muted"><%= formatDateTime(pm.created_at) %></td>
+                            <td>
+                                <a href="/admin/bookings/<%= pm.booking_id %>" class="code-badge fw-bold text-decoration-none"><%= pm.booking_code || ('#' + pm.booking_id) %></a>
+                            </td>
+                            <td>
+                                <% if (pm.payment_type === 'RENTAL_PAYMENT') { %>
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Thu tiền thuê</span>
+                                <% } else if (pm.payment_type === 'DEPOSIT_COLLECT') { %>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Thu tiền cọc</span>
+                                <% } else if (pm.payment_type === 'DEPOSIT_REFUND') { %>
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Hoàn trả cọc</span>
+                                <% } else if (pm.payment_type === 'EXTRA_FEE' || pm.payment_type === 'PENALTY_DEDUCT') { %>
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Phí trễ / bồi thường</span>
+                                <% } else { %>
+                                    <span class="badge bg-secondary"><%= pm.payment_type %></span>
+                                <% } %>
+                                <div class="small text-muted"><%= pm.note || '' %></div>
+                            </td>
+                            <td class="small"><span class="badge bg-light text-dark border"><%= pm.payment_method %></span></td>
+                            <td class="text-end fw-bold <%= pm.payment_type === 'DEPOSIT_REFUND' ? 'text-danger' : 'text-success' %>">
+                                <%= pm.payment_type === 'DEPOSIT_REFUND' ? '-' : '+' %><%= formatCurrency(pm.amount) %>
+                            </td>
+                        </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- KHỐI 2: BẢNG LỊCH SỬ TẤT CẢ PHIẾU THUÊ CỦA KHÁCH -->
+<div class="card-admin overflow-hidden">
+    <div class="p-3 px-4 border-bottom bg-light d-flex align-items-center justify-content-between">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-journal-text text-primary me-2"></i>Lịch sử Tất cả Phiếu thuê của Khách (<%= bookingList.length %>)</h5>
+            <small class="text-muted">Theo dõi toàn bộ các đơn thuê, tiền cọc và phụ phí phát sinh</small>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Ngày nhận — Ngày trả</th>
+                    <th>Trạng thái</th>
+                    <th>Tiền thuê</th>
+                    <th>Tiền cọc</th>
+                    <th>Phí trễ / Hư hỏng</th>
+                    <th>Ghi chú</th>
+                    <th class="text-end">Chi tiết</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (bookingList.length === 0) { %>
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">Khách hàng này chưa có phiếu thuê nào.</td>
+                </tr>
+                <% } %>
+                <% bookingList.forEach(b => { %>
+                <tr>
+                    <td>
+                        <a href="/admin/bookings/<%= b.id %>" class="fw-bold code-badge text-decoration-none"><%= b.booking_code %></a>
+                    </td>
+                    <td class="small">
+                        <div>Nhận: <strong><%= formatDateTime(b.start_at) %></strong></div>
+                        <div>Trả: <strong><%= formatDateTime(b.end_at) %></strong></div>
+                    </td>
+                    <td>
+                        <% if (b.is_overdue) { %>
+                            <span class="badge bg-danger">QUÁ HẠN</span>
+                        <% } else if (b.status === 'COMPLETED') { %>
+                            <span class="badge bg-success">Hoàn tất</span>
+                        <% } else if (b.status === 'IN_PROGRESS') { %>
+                            <span class="badge bg-primary">Đang thuê</span>
+                        <% } else if (b.status === 'RETURNED') { %>
+                            <span class="badge bg-secondary">Chờ hoàn cọc</span>
+                        <% } else if (b.status === 'CONFIRMED') { %>
+                            <span class="badge bg-info text-dark">Đã duyệt</span>
+                        <% } else if (b.status === 'PENDING') { %>
+                            <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                        <% } else { %>
+                            <span class="badge bg-dark"><%= b.status %></span>
+                        <% } %>
+                    </td>
+                    <td class="fw-bold text-dark"><%= formatCurrency(b.total_rental_fee) %></td>
+                    <td class="fw-semibold text-primary"><%= formatCurrency(b.total_deposit_fee) %></td>
+                    <td>
+                        <% const extra = Number(b.total_late_fee || 0) + Number(b.total_damage_fee || 0); %>
+                        <% if (extra > 0) { %>
+                            <span class="fw-bold text-danger"><%= formatCurrency(extra) %></span>
+                        <% } else { %>
+                            <span class="text-muted">0 ₫</span>
+                        <% } %>
+                    </td>
+                    <td class="small text-muted" style="max-width: 220px;"><%= b.notes || '—' %></td>
+                    <td class="text-end">
+                        <a href="/admin/bookings/<%= b.id %>" class="btn btn-sm btn-outline-primary fw-semibold">
+                            <i class="bi bi-eye me-1"></i>Mở phiếu
+                        </a>
+                    </td>
+                </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<%- include('../partials/admin-footer') %>

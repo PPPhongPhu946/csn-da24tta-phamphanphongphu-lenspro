@@ -1,0 +1,206 @@
+<%- include('../partials/admin-header') %>
+<%
+    const customerList = typeof customers !== 'undefined' && Array.isArray(customers) ? customers : [];
+    const searchQuery = typeof search !== 'undefined' ? search : (typeof q !== 'undefined' ? q : '');
+%>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill fw-semibold mb-1">
+            <i class="bi bi-people-fill me-1"></i>Quản lý Hồ sơ Khách hàng
+        </span>
+        <h2 class="h4 fw-bold mb-0">Danh sách Khách thuê &amp; Đối chiếu CCCD / Đặt cọc</h2>
+    </div>
+    <button type="button" class="btn btn-primary fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAddCustomer">
+        <i class="bi bi-person-plus-fill me-1"></i>Thêm Khách hàng mới
+    </button>
+</div>
+
+<!-- Thanh Tìm kiếm khách hàng theo Tên, SĐT, CCCD -->
+<div class="card-admin p-3 mb-4">
+    <form action="/admin/customers" method="GET" class="row g-2 align-items-center">
+        <div class="col-12 col-md-8 col-lg-9">
+            <div class="input-group">
+                <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" id="liveCustomerSearch" class="form-control" value="<%= searchQuery %>" placeholder="Tìm kiếm nhanh theo Họ tên, Số điện thoại, Số CCCD/CMND hoặc Email...">
+            </div>
+        </div>
+        <div class="col-12 col-md-4 col-lg-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary fw-semibold flex-grow-1">
+                <i class="bi bi-funnel-fill me-1"></i>Tìm kiếm
+            </button>
+            <% if (searchQuery) { %>
+                <a href="/admin/customers" class="btn btn-outline-secondary">Xóa lọc</a>
+            <% } %>
+        </div>
+    </form>
+</div>
+
+<!-- Bảng danh sách khách hàng -->
+<div class="card-admin overflow-hidden">
+    <div class="p-3 px-4 border-bottom bg-light d-flex align-items-center justify-content-between">
+        <h5 class="fw-bold mb-0"><i class="bi bi-person-lines-fill text-primary me-2"></i>Tổng số khách hàng: <%= customerList.length %></h5>
+        <span class="small text-muted">Lưu trữ CCCD và ghi chú tín nhiệm giúp giảm rủi ro khi giao thiết bị giá trị cao</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="customersTable">
+            <thead>
+                <tr>
+                    <th>Mã KH</th>
+                    <th>Họ tên &amp; Email</th>
+                    <th>Số điện thoại</th>
+                    <th>Số CCCD / CMND</th>
+                    <th>Địa chỉ liên hệ</th>
+                    <th>Ghi chú uy tín</th>
+                    <th class="text-center">Số lần thuê</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (customerList.length === 0) { %>
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        <i class="bi bi-person-x fs-2 d-block mb-2"></i>
+                        Không tìm thấy khách hàng nào phù hợp.
+                    </td>
+                </tr>
+                <% } %>
+                <% customerList.forEach(c => { %>
+                <tr class="customer-row">
+                    <td class="fw-bold text-secondary code-badge">#KH-<%= String(c.id).padStart(3, '0') %></td>
+                    <td>
+                        <div class="fw-bold text-dark"><%= c.full_name %></div>
+                        <div class="small text-muted"><%= c.email || 'Chưa cập nhật email' %></div>
+                    </td>
+                    <td>
+                        <span class="fw-semibold text-primary"><i class="bi bi-telephone-fill me-1"></i><%= c.phone %></span>
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border code-badge fs-6"><%= c.id_card || 'Chưa đối chiếu' %></span>
+                    </td>
+                    <td class="small" style="max-width: 220px;"><%= c.address || '—' %></td>
+                    <td class="small text-muted" style="max-width: 220px;"><%= c.notes || 'Khách hàng thông thường' %></td>
+                    <td class="text-center">
+                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 fw-bold">
+                            <%= c.total_bookings !== undefined ? c.total_bookings : (c.booking_count || 0) %> lượt
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <a href="/admin/customers/<%= c.id %>" class="btn btn-sm btn-outline-primary fw-semibold">
+                                <i class="bi bi-clock-history me-1"></i>Lịch sử thuê
+                            </a>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditCustomer<%= c.id %>" title="Sửa thông tin">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+
+                <!-- Modal Sửa thông tin khách hàng -->
+                <div class="modal fade" id="modalEditCustomer<%= c.id %>" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <form action="/admin/customers/<%= c.id %>/update" method="POST" class="modal-content">
+                            <div class="modal-header bg-light">
+                                <h5 class="modal-title fw-bold"><i class="bi bi-person-gear text-primary me-2"></i>Cập nhật Khách hàng: <%= c.full_name %></h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">Họ và tên khách hàng <span class="text-danger">*</span></label>
+                                    <input type="text" name="full_name" class="form-control" value="<%= c.full_name %>" required>
+                                </div>
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">Số điện thoại <span class="text-danger">*</span></label>
+                                        <input type="text" name="phone" class="form-control" value="<%= c.phone %>" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">Số CCCD / CMND <span class="text-danger">*</span></label>
+                                        <input type="text" name="id_card" class="form-control code-badge" value="<%= c.id_card || '' %>" required>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">Email</label>
+                                    <input type="email" name="email" class="form-control" value="<%= c.email || '' %>">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">Địa chỉ thường trú / nơi ở</label>
+                                    <input type="text" name="address" class="form-control" value="<%= c.address || '' %>">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label fw-semibold">Ghi chú khách hàng / Đánh giá tín nhiệm</label>
+                                    <textarea name="notes" class="form-control" rows="2"><%= c.notes || '' %></textarea>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                                <button type="submit" class="btn btn-primary fw-semibold"><i class="bi bi-save me-1"></i>Lưu cập nhật</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL THÊM KHÁCH HÀNG MỚI (POST /admin/customers/create) -->
+<div class="modal fade" id="modalAddCustomer" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="/admin/customers/create" method="POST" class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-2"></i>Thêm Hồ sơ Khách hàng Mới</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Họ và tên khách hàng <span class="text-danger">*</span></label>
+                    <input type="text" name="full_name" class="form-control" placeholder="VD: Nguyễn Văn An" required>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Số điện thoại <span class="text-danger">*</span></label>
+                        <input type="text" name="phone" class="form-control" placeholder="VD: 0909123456" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Số CCCD / CMND <span class="text-danger">*</span></label>
+                        <input type="text" name="id_card" class="form-control code-badge" placeholder="VD: 086202001234" required>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Email liên hệ</label>
+                    <input type="email" name="email" class="form-control" placeholder="VD: khachhang@gmail.com">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Địa chỉ</label>
+                    <input type="text" name="address" class="form-control" placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label fw-semibold">Ghi chú (Khách quen, giấy tờ thế chấp...)</label>
+                    <textarea name="notes" class="form-control" rows="2" placeholder="VD: Khách chụp dịch vụ tại Vĩnh Long, đã xác minh CCCD gốc"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary fw-semibold"><i class="bi bi-check2-circle me-1"></i>Tạo hồ sơ khách hàng</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const liveCustomerSearch = document.getElementById('liveCustomerSearch');
+    if (liveCustomerSearch) {
+        liveCustomerSearch.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            document.querySelectorAll('#customersTable tbody tr.customer-row').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+            });
+        });
+    }
+</script>
+
+<%- include('../partials/admin-footer') %>

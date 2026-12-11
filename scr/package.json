@@ -1,0 +1,19 @@
+{
+  "name": "camera-rental-management",
+  "version": "1.0.0",
+  "description": "Đồ án cơ sở ngành: Xây dựng website quản lý cho thuê thiết bị máy ảnh và phụ kiện nhiếp ảnh - SV: Phạm Phan Phong Phú (110124148)",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js"
+  },
+  "author": "Phạm Phan Phong Phú - MSSV: 110124148 - Lớp: DA24TTA",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^17.3.1",
+    "ejs": "^5.0.1",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "mysql2": "^3.20.0"
+  }
+}

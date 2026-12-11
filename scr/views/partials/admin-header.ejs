@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= typeof title !== 'undefined' ? title + ' — LensPro Admin' : 'LensPro Admin — Quản lý Cho thuê Thiết bị Nhiếp ảnh' %></title>
+    <!-- Bootstrap 5.3 CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Custom Style -->
+    <link href="/css/style.css" rel="stylesheet">
+    <style>
+        :root {
+            --admin-sidebar-width: 270px;
+            --admin-sidebar-bg: #0f172a;
+            --admin-sidebar-hover: #1e293b;
+            --admin-accent: #2563eb;
+        }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            overflow-x: hidden;
+        }
+        .admin-wrapper {
+            display: flex;
+            min-height: 100vh;
+        }
+        .admin-sidebar {
+            width: var(--admin-sidebar-width);
+            background: var(--admin-sidebar-bg);
+            color: #e2e8f0;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1030;
+            box-shadow: 4px 0 24px rgba(15, 23, 42, 0.15);
+        }
+        .admin-main {
+            flex: 1;
+            margin-left: var(--admin-sidebar-width);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            min-width: 0;
+        }
+        .sidebar-brand {
+            padding: 1.25rem 1.25rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .sidebar-student-card {
+            margin: 0.85rem 1rem;
+            padding: 0.75rem 0.9rem;
+            background: rgba(37, 99, 235, 0.14);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 0.75rem;
+            font-size: 0.78rem;
+        }
+        .sidebar-nav {
+            padding: 0.5rem 0.75rem;
+            flex: 1;
+            overflow-y: auto;
+        }
+        .sidebar-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #64748b;
+            font-weight: 700;
+            padding: 0.75rem 0.75rem 0.35rem;
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.68rem 0.9rem;
+            color: #cbd5e1;
+            text-decoration: none;
+            border-radius: 0.6rem;
+            font-weight: 500;
+            font-size: 0.9rem;
+            margin-bottom: 0.25rem;
+            transition: all 0.18s ease;
+        }
+        .sidebar-link i {
+            font-size: 1.1rem;
+            width: 22px;
+            text-align: center;
+            color: #94a3b8;
+            transition: color 0.18s ease;
+        }
+        .sidebar-link:hover {
+            background: var(--admin-sidebar-hover);
+            color: #ffffff;
+        }
+        .sidebar-link:hover i {
+            color: #60a5fa;
+        }
+        .sidebar-link.active {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+        }
+        .sidebar-link.active i {
+            color: #ffffff;
+        }
+        .sidebar-link-cta {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px dashed rgba(16, 185, 129, 0.45);
+            color: #34d399;
+        }
+        .sidebar-link-cta i {
+            color: #34d399;
+        }
+        .sidebar-link-cta:hover {
+            background: #059669;
+            color: #ffffff;
+            border-color: #059669;
+        }
+        .sidebar-link-cta:hover i {
+            color: #ffffff;
+        }
+        .admin-topbar {
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0.85rem 1.75rem;
+            position: sticky;
+            top: 0;
+            z-index: 1050;
+        }
+        .admin-content .sticky-top,
+        .admin-content .sticky-lg-top {
+            z-index: 10 !important;
+        }
+        .admin-content {
+            padding: 1.5rem 1.75rem 2.5rem;
+            flex: 1;
+        }
+        .card-admin {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.85rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .kpi-card {
+            border-radius: 0.9rem;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+        }
+        .kpi-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+        }
+        .table > :not(caption) > * > * {
+            padding: 0.8rem 0.85rem;
+            vertical-align: middle;
+        }
+        .table thead th {
+            background-color: #f8fafc;
+            color: #475569;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            border-bottom-width: 1px;
+        }
+        .code-badge {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+        @media (max-width: 991.98px) {
+            .admin-sidebar {
+                position: static;
+                width: 100%;
+                height: auto;
+            }
+            .admin-wrapper {
+                flex-direction: column;
+            }
+            .admin-main {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+<% const currentPage = typeof page !== 'undefined' ? page : ''; %>
+<div class="admin-wrapper">
+    <!-- SIDEBAR QUẢN TRỊ -->
+    <aside class="admin-sidebar">
+        <div class="sidebar-brand d-flex align-items-center justify-content-between">
+            <a href="/admin" class="text-decoration-none d-flex align-items-center gap-2">
+                <span class="bg-primary text-white rounded-3 d-inline-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
+                    <i class="bi bi-camera-reels-fill fs-5"></i>
+                </span>
+                <div>
+                    <div class="fw-bold text-white fs-5 lh-1">LensPro <span class="text-info">Admin</span></div>
+                    <small class="text-secondary" style="font-size: 0.72rem;">Camera &amp; Gear Rental ERP</small>
+                </div>
+            </a>
+        </div>
+
+        <!-- Thông tin Chi nhánh Vận hành -->
+        <div class="sidebar-student-card">
+            <div class="text-info fw-bold mb-1"><i class="bi bi-building-check me-1"></i>CHI NHÁNH VĨNH LONG</div>
+            <div class="text-white fw-semibold">LensPro Studio &amp; Gear</div>
+            <div class="text-light opacity-75">126 Nguyễn Thiện Thành, P.5</div>
+            <div class="text-light opacity-75 mt-1" style="font-size: 0.73rem;">Hotline: 0909.123.456</div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="sidebar-label">Vận hành trung tâm</div>
+            <a href="/admin" class="sidebar-link <%= currentPage === 'dashboard' ? 'active' : '' %>">
+                <i class="bi bi-speedometer2"></i>
+                <span>Tổng quan vận hành</span>
+            </a>
+            <a href="/admin/bookings" class="sidebar-link <%= currentPage === 'bookings' ? 'active' : '' %>">
+                <i class="bi bi-journal-check"></i>
+                <span>Phiếu thuê – trả</span>
+            </a>
+            <a href="/admin/bookings/new" class="sidebar-link sidebar-link-cta <%= currentPage === 'booking-new' ? 'active' : '' %>">
+                <i class="bi bi-plus-circle-dotted"></i>
+                <span>Lập phiếu thuê tại quầy</span>
+            </a>
+
+            <div class="sidebar-label mt-2">Quản lý Danh mục &amp; Kho</div>
+            <a href="/admin/equipment" class="sidebar-link <%= currentPage === 'equipment' ? 'active' : '' %>">
+                <i class="bi bi-camera2"></i>
+                <span>Quản lý Thiết bị &amp; Kho máy</span>
+            </a>
+            <a href="/admin/customers" class="sidebar-link <%= currentPage === 'customers' ? 'active' : '' %>">
+                <i class="bi bi-people"></i>
+                <span>Quản lý Khách hàng</span>
+            </a>
+
+            <div class="sidebar-label mt-2">Kiểm soát &amp; Thống kê</div>
+            <a href="/admin/history" class="sidebar-link <%= currentPage === 'history' ? 'active' : '' %>">
+                <i class="bi bi-bar-chart-line"></i>
+                <span>Tra cứu Lịch sử &amp; Báo cáo</span>
+            </a>
+
+            <hr class="border-secondary opacity-25 my-3">
+            <a href="/" class="sidebar-link">
+                <i class="bi bi-globe2 text-info"></i>
+                <span>Xem Website Khách hàng</span>
+                <i class="bi bi-box-arrow-up-right ms-auto" style="font-size: 0.8rem;"></i>
+            </a>
+        </nav>
+
+        <div class="p-3 border-top border-secondary border-opacity-25 small text-secondary">
+            <div class="d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-shield-check text-success me-1"></i>Hệ thống Vận hành</span>
+                <span class="badge bg-dark border border-secondary text-light">v1.0</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- NỘI DUNG CHÍNH -->
+    <div class="admin-main">
+        <!-- TOPBAR -->
+        <header class="admin-topbar d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h1 class="h5 fw-bold mb-0 text-dark"><%= typeof title !== 'undefined' ? title : 'Bảng điều khiển Quản trị' %></h1>
+                <div class="text-muted small">Hệ thống quản lý cho thuê thiết bị máy ảnh &amp; phụ kiện nhiếp ảnh</div>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-2 d-none d-md-inline-flex align-items-center gap-1">
+                    <i class="bi bi-broadcast"></i>
+                    <span>Hệ thống Trực tuyến</span>
+                </span>
+
+                <% if (typeof user !== 'undefined' && user) { %>
+                    <div class="d-flex align-items-center gap-2 bg-light border rounded-pill px-3 py-1">
+                        <i class="bi bi-person-badge-fill text-primary"></i>
+                        <div class="small">
+                            <span class="fw-semibold text-dark"><%= user.full_name %></span>
+                            <span class="badge bg-primary ms-1"><%= user.role %></span>
+                        </div>
+                        <a href="/logout" class="btn btn-sm btn-link text-danger text-decoration-none p-0 ms-2" title="Đăng xuất">
+                            <i class="bi bi-box-arrow-right fs-6"></i>
+                        </a>
+                    </div>
+                <% } else { %>
+                    <a href="/login" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập
+                    </a>
+                <% } %>
+            </div>
+        </header>
+
+        <!-- KHỐI NỘI DUNG TRANG -->
+        <main class="admin-content">
+            <% if (typeof flash !== 'undefined' && flash.success) { %>
+                <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 border-start border-4 border-success d-flex align-items-center mb-4" role="alert">
+                    <i class="bi bi-check-circle-fill fs-5 me-2 text-success"></i>
+                    <div><%= flash.success %></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <% } %>
+            <% if (typeof flash !== 'undefined' && flash.error) { %>
+                <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 border-start border-4 border-danger d-flex align-items-center mb-4" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 me-2 text-danger"></i>
+                    <div><%= flash.error %></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <% } %>

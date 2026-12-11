@@ -1,0 +1,378 @@
+<%- include('../partials/client-header') %>
+
+<%
+  const safeCategories = (typeof categories !== 'undefined' && Array.isArray(categories) && categories.length > 0)
+    ? categories
+    : [
+        { id: 1, name: 'Máy ảnh', slug: 'may-anh', icon: 'bi-camera-fill', description: 'Body Mirrorless & DSLR chuyên nghiệp' },
+        { id: 2, name: 'Ống kính', slug: 'ong-kinh', icon: 'bi-bullseye', description: 'Lens Prime & Zoom khẩu lớn G-Master, L-Series' },
+        { id: 3, name: 'Đèn Flash', slug: 'den-flash', icon: 'bi-lightning-charge-fill', description: 'Flash rời TTL, đèn Studio Godox, Aputure' },
+        { id: 4, name: 'Gimbal', slug: 'gimbal', icon: 'bi-Record-circle-fill', description: 'Tay cầm chống rung DJI RS3, RS4 Pro' },
+        { id: 5, name: 'Tripod', slug: 'tripod', icon: 'bi-easel2-fill', description: 'Chân máy quay chụp Carbon, đầu dầu mượt' },
+        { id: 6, name: 'Phụ kiện', slug: 'phu-kien', icon: 'bi-mic-fill', description: 'Mic thu âm, thẻ nhớ tốc độ cao, pin, filter' }
+      ];
+
+  const safeProducts = (typeof products !== 'undefined' && Array.isArray(products))
+    ? products
+    : (typeof featuredProducts !== 'undefined' && Array.isArray(featuredProducts) ? featuredProducts : []);
+
+  const defaultStart = (typeof start_at !== 'undefined' && start_at)
+    ? start_at
+    : (typeof cartDates !== 'undefined' && cartDates && cartDates.start_at ? cartDates.start_at : '');
+  const defaultEnd = (typeof end_at !== 'undefined' && end_at)
+    ? end_at
+    : (typeof cartDates !== 'undefined' && cartDates && cartDates.end_at ? cartDates.end_at : '');
+
+  const fmtMoney = (typeof formatCurrency === 'function')
+    ? formatCurrency
+    : (n) => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+
+  function getCategoryIcon(catName = '') {
+    const lower = String(catName).toLowerCase();
+    if (lower.includes('máy ảnh') || lower.includes('camera') || lower.includes('body')) return 'bi-camera-fill';
+    if (lower.includes('ống kính') || lower.includes('lens')) return 'bi-aperture';
+    if (lower.includes('đèn') || lower.includes('flash') || lower.includes('light')) return 'bi-lightning-charge-fill';
+    if (lower.includes('gimbal') || lower.includes('chống rung')) return 'bi-joystick';
+    if (lower.includes('tripod') || lower.includes('chân máy')) return 'bi-easel2-fill';
+    return 'bi-Watch';
+  }
+%>
+
+<!-- HERO SECTION -->
+<section class="position-relative overflow-hidden text-white py-5" style="background: radial-gradient(circle at 80% 20%, rgba(245, 158, 11, 0.22), transparent 45%), linear-gradient(135deg, #090d16 0%, #111827 60%, #1e293b 100%);">
+  <div class="container py-lg-3">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3" style="background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.4);">
+          <span class="badge bg-warning text-dark">CHUẨN HOÁ NGHIỆP VỤ</span>
+          <span class="small text-warning fw-semibold">Kiểm soát theo từng số Serial & Checklist bàn giao</span>
+        </div>
+        <h1 class="display-5 fw-bolder mb-3 lh-sm">
+          Cho Thuê Máy Ảnh, Ống Kính & <span class="text-warning">Thiết Bị Nhiếp Ảnh</span> Chuyên Nghiệp
+        </h1>
+        <p class="lead text-light text-opacity-75 mb-4" style="font-size: 1.05rem;">
+          Hệ thống quản lý tồn kho theo lịch nhận – trả thực tế, tính giá linh hoạt <strong>trọn 24 giờ/ngày</strong>, tách bạch rõ ràng giữa <strong>Phí thuê dịch vụ</strong> và <strong>Tiền cọc bảo đảm</strong>.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          <div class="d-flex align-items-center gap-2 small text-light">
+            <i class="bi bi-check-circle-fill text-warning"></i> Kiểm tra lịch trống tức thì
+          </div>
+          <div class="d-flex align-items-center gap-2 small text-light">
+            <i class="bi bi-check-circle-fill text-warning"></i> Biên bản bàn giao minh bạch
+          </div>
+          <div class="d-flex align-items-center gap-2 small text-light">
+            <i class="bi bi-check-circle-fill text-warning"></i> Hoàn cọc ngay khi trả máy
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="/catalog" class="btn btn-amber btn-lg px-4 py-2 rounded-3 shadow">
+            <i class="bi bi-grid-fill me-2"></i>Khám phá Kho thiết bị
+          </a>
+          <a href="/lookup" class="btn btn-outline-light btn-lg px-4 py-2 rounded-3">
+            <i class="bi bi-search me-2"></i>Tra cứu Phiếu thuê
+          </a>
+        </div>
+      </div>
+
+      <!-- Khung thống kê & điểm nổi bật bên phải -->
+      <div class="col-lg-5">
+        <div class="p-4 rounded-4 border border-secondary border-opacity-50 shadow-lg" style="background: rgba(30, 41, 59, 0.75); backdrop-filter: blur(12px);">
+          <div class="d-flex align-items-center justify-content-between border-bottom border-secondary border-opacity-50 pb-3 mb-3">
+            <div>
+              <span class="text-warning fw-bold small text-uppercase">Trạng thái Kho thiết bị</span>
+              <h5 class="mb-0 text-white fw-bold mt-1">LensPro Studio Vĩnh Long</h5>
+            </div>
+            <span class="badge bg-success px-3 py-2 rounded-pill"><i class="bi bi-broadcast me-1"></i>Đang mở cửa</span>
+          </div>
+          <div class="row g-3">
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-dark bg-opacity-75 border border-secondary border-opacity-25">
+                <div class="text-warning fs-4 fw-bolder">100%</div>
+                <div class="small text-secondary">Thiết bị quản lý bằng Mã máy & Serial riêng</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-dark bg-opacity-75 border border-secondary border-opacity-25">
+                <div class="text-info fs-4 fw-bolder">Đủ 24h/Ngày</div>
+                <div class="small text-secondary">Nhận máy giờ nào tính giờ đó, đủ 24 tiếng</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-dark bg-opacity-75 border border-secondary border-opacity-25">
+                <div class="text-success fs-4 fw-bolder">2 Bước</div>
+                <div class="small text-secondary">Kiểm tra Checklist lúc Giao máy & lúc Trả máy</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-dark bg-opacity-75 border border-secondary border-opacity-25">
+                <div class="text-warning fs-4 fw-bolder">30 Phút</div>
+                <div class="small text-secondary">Miễn phí ân hạn trả trễ đầu tiên cho khách</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THANH CÔNG CỤ KIỂM TRA LỊCH TRỐNG & TÌM THIẾT BỊ THUÊ -->
+    <div class="mt-5">
+      <div class="bg-white text-dark p-4 rounded-4 shadow-lg border border-warning border-opacity-50">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-warning text-dark p-2 rounded-3"><i class="bi bi-calendar-range-fill fs-6"></i></span>
+            <div>
+              <h5 class="mb-0 fw-bold">Kiểm Tra Lịch Trống & Tìm Thiết Bị Thuê</h5>
+              <small class="text-muted">Chọn thời gian dự kiến nhận – trả để hệ thống lọc chính xác số lượng máy vật lý còn sẵn sàng</small>
+            </div>
+          </div>
+          <span class="badge bg-light text-dark border"><i class="bi bi-clock-history text-warning me-1"></i>Tính phí theo chu kỳ 24 giờ</span>
+        </div>
+
+        <form action="/catalog" method="GET" class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-secondary mb-1">
+              <i class="bi bi-box-arrow-up-right text-success me-1"></i>Thời gian nhận máy
+            </label>
+            <input type="datetime-local" name="start_at" value="<%= defaultStart %>" class="form-control" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-secondary mb-1">
+              <i class="bi bi-box-arrow-in-down-left text-danger me-1"></i>Thời gian trả máy
+            </label>
+            <input type="datetime-local" name="end_at" value="<%= defaultEnd %>" class="form-control" required>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-bold text-secondary mb-1">
+              <i class="bi bi-tags-fill text-warning me-1"></i>Danh mục
+            </label>
+            <select name="category_id" class="form-select">
+              <option value="">-- Tất cả danh mục --</option>
+              <% safeCategories.forEach(cat => { %>
+                <option value="<%= cat.id %>"><%= cat.name %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-bold text-secondary mb-1">
+              <i class="bi bi-search text-primary me-1"></i>Từ khóa thiết bị
+            </label>
+            <input type="text" name="q" class="form-control" placeholder="Sony A7M4, 24-70, RS3...">
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-amber w-100 py-2 fw-bold rounded-3">
+              <i class="bi bi-funnel-fill me-1"></i>Kiểm tra lịch trống
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DANH MỤC THIẾT BỊ NỔI BẬT (6 DANH MỤC) -->
+<section class="py-5">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4">
+      <div>
+        <span class="section-badge mb-2"><i class="bi bi-layers-fill"></i>Hệ sinh thái thiết bị</span>
+        <h2 class="fw-bolder mb-0">Danh Mục Thiết Bị Nhiếp Ảnh</h2>
+      </div>
+      <a href="/catalog" class="btn btn-outline-dark btn-sm rounded-3 fw-semibold">
+        Xem toàn bộ danh mục <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+    </div>
+
+    <div class="row g-3">
+      <% safeCategories.slice(0, 6).forEach((cat) => { %>
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="/catalog?category_id=<%= cat.id %>" class="text-decoration-none">
+            <div class="card h-100 border-0 shadow-sm rounded-4 text-center p-3 card-equipment">
+              <div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; background: rgba(245, 158, 11, 0.14); color: #d97706;">
+                <i class="bi <%= cat.icon || getCategoryIcon(cat.name) %> fs-3"></i>
+              </div>
+              <h6 class="fw-bold text-dark mb-1"><%= cat.name %></h6>
+              <p class="text-muted mb-2" style="font-size: 0.75rem; line-height: 1.35;">
+                <%= cat.description || 'Thiết bị chính hãng, kiểm định kỹ trước khi giao' %>
+              </p>
+              <% if (typeof cat.product_count !== 'undefined') { %>
+                <span class="badge bg-light text-secondary border mt-auto"><%= cat.product_count %> mẫu máy</span>
+              <% } else { %>
+                <span class="small text-warning fw-semibold mt-auto">Khám phá <i class="bi bi-chevron-right"></i></span>
+              <% } %>
+            </div>
+          </a>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<!-- DANH SÁCH THIẾT BỊ CHO THUÊ NỔI BẬT -->
+<section class="py-4">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4">
+      <div>
+        <span class="section-badge mb-2"><i class="bi bi-stars"></i>Được thuê nhiều nhất</span>
+        <h2 class="fw-bolder mb-0">Thiết Bị Cho Thuê Nổi Bật</h2>
+      </div>
+      <a href="/catalog" class="btn btn-amber btn-sm px-3 py-2 rounded-3">
+        Xem tất cả thiết bị <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+    </div>
+
+    <% if (safeProducts.length === 0) { %>
+      <div class="alert alert-light border text-center p-5 rounded-4">
+        <i class="bi bi-camera fs-1 text-muted"></i>
+        <h5 class="mt-3 fw-bold">Chưa có thiết bị nào trong danh sách</h5>
+        <p class="text-muted mb-0">Vui lòng kiểm tra lại bộ lọc hoặc truy cập trang danh mục thiết bị.</p>
+      </div>
+    <% } else { %>
+      <div class="row g-4">
+        <% safeProducts.forEach(p => { 
+          const avail = (typeof p.available_count !== 'undefined') ? Number(p.available_count) : Number(p.stock_count || 1);
+        %>
+          <div class="col-md-6 col-lg-4">
+            <div class="card h-100 card-equipment d-flex flex-column">
+              <div class="equipment-img-wrap">
+                <span class="badge bg-dark bg-opacity-75 text-white badge-brand">
+                  <%= p.brand_name || 'Chính hãng' %> • <%= p.category_name || 'Thiết bị' %>
+                </span>
+                <% if (avail > 0) { %>
+                  <span class="badge bg-success badge-avail shadow-sm">
+                    <i class="bi bi-check-circle-fill me-1"></i>Sẵn sàng <%= avail %> máy
+                  </span>
+                <% } else { %>
+                  <span class="badge bg-danger badge-avail shadow-sm">
+                    <i class="bi bi-clock-fill me-1"></i>Tạm kín lịch
+                  </span>
+                <% } %>
+                <a href="/equipment/<%= p.slug %>" class="w-100 h-100 d-block">
+                  <img src="<%= p.image_url || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80' %>" alt="<%= p.name %>" onerror="this.src='https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80'">
+                </a>
+              </div>
+
+              <div class="card-body d-flex flex-column p-4">
+                <h5 class="fw-bold mb-2">
+                  <a href="/equipment/<%= p.slug %>" class="text-dark text-decoration-none"><%= p.name %></a>
+                </h5>
+
+                <div class="d-flex justify-content-between align-items-baseline mb-2">
+                  <div>
+                    <span class="text-muted small">Giá thuê:</span>
+                    <span class="price-tag ms-1"><%= fmtMoney(p.daily_rate) %></span>
+                    <span class="text-muted small">/ngày (24h)</span>
+                  </div>
+                </div>
+
+                <div class="deposit-box mb-3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-secondary"><i class="bi bi-shield-lock-fill text-warning me-1"></i>Tiền cọc bảo đảm:</span>
+                    <strong class="text-dark"><%= fmtMoney(p.deposit_amount) %></strong>
+                  </div>
+                </div>
+
+                <div class="small text-muted mb-3 flex-grow-1">
+                  <i class="bi bi-box-seam text-primary me-1"></i>
+                  <strong>Phụ kiện kèm theo:</strong>
+                  <span><%= p.standard_accessories || 'Pin zin, sạc zin, dây đeo, nắp cáp tiêu chuẩn' %></span>
+                </div>
+
+                <div class="d-flex gap-2 mt-auto pt-2 border-top">
+                  <a href="/equipment/<%= p.slug %><%= (defaultStart && defaultEnd) ? ('?start_at=' + encodeURIComponent(defaultStart) + '&end_at=' + encodeURIComponent(defaultEnd)) : '' %>" class="btn btn-outline-dark btn-sm flex-grow-1 py-2 fw-semibold rounded-3">
+                    <i class="bi bi-eye me-1"></i>Chi tiết & Serial
+                  </a>
+                  <% if (avail > 0) { %>
+                    <form action="/cart/add" method="POST" class="m-0">
+                      <input type="hidden" name="product_id" value="<%= p.id %>">
+                      <input type="hidden" name="quantity" value="1">
+                      <% if (defaultStart) { %><input type="hidden" name="start_at" value="<%= defaultStart %>"><% } %>
+                      <% if (defaultEnd) { %><input type="hidden" name="end_at" value="<%= defaultEnd %>"><% } %>
+                      <button type="submit" class="btn btn-amber btn-sm px-3 py-2 rounded-3" title="Thêm vào giỏ thuê">
+                        <i class="bi bi-cart-plus-fill me-1"></i>Thuê ngay
+                      </button>
+                    </form>
+                  <% } else { %>
+                    <button type="button" class="btn btn-secondary btn-sm px-3 py-2 rounded-3" disabled>
+                      Hết máy trống
+                    </button>
+                  <% } %>
+                </div>
+              </div>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+</section>
+
+<!-- KHỐI CAM KẾT & QUY TRÌNH KIỂM TRA BÀN GIAO MINH BẠCH -->
+<section class="py-5">
+  <div class="container">
+    <div class="rounded-4 p-4 p-lg-5 text-white shadow-lg" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border: 1px solid rgba(245, 158, 11, 0.3);">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-5">
+          <span class="badge bg-warning text-dark mb-2 px-3 py-1">CAM KẾT MINH BẠCH 100%</span>
+          <h3 class="fw-bolder mb-3">Quy Trình Bàn Giao & Kiểm Tra Thiết Bị Chuẩn Phòng Lab</h3>
+          <p class="text-light text-opacity-75 small mb-4">
+            Mỗi thiết bị tại <strong>LensPro Rental Vĩnh Long</strong> đều được gắn mã tài sản (<code>Asset Code</code>) và quản lý riêng theo số <code>Serial Number</code>. Khi nhận và trả máy, khách hàng cùng kỹ thuật viên đối chiếu trực tiếp trên biên bản điện tử.
+          </p>
+          <div class="d-flex gap-2">
+            <a href="/policies" class="btn btn-warning fw-bold btn-sm px-3 py-2 rounded-3">
+              <i class="bi bi-journal-check me-1"></i>Xem quy định đặt cọc & đền bù
+            </a>
+            <a href="/lookup" class="btn btn-outline-light btn-sm px-3 py-2 rounded-3">
+              <i class="bi bi-receipt me-1"></i>Xem biên bản mẫu
+            </a>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <div class="p-3 rounded-4 h-100" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                <div class="d-flex align-items-center gap-2 mb-2 text-warning fw-bold">
+                  <i class="bi bi-1-circle-fill fs-5"></i> Kiểm tra Ngoại hình & Sensor
+                </div>
+                <p class="small text-light text-opacity-75 mb-0">
+                  Test độ trong của thấu kính, điểm chết cảm biến (Sensor), hoạt động màn trập, chống rung IBIS và ghi nhận sẵn mọi vết trầy xước cũ trước khi giao.
+                </p>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-3 rounded-4 h-100" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                <div class="d-flex align-items-center gap-2 mb-2 text-info fw-bold">
+                  <i class="bi bi-2-circle-fill fs-5"></i> Đồng kiểm Phụ kiện Tiêu chuẩn
+                </div>
+                <p class="small text-light text-opacity-75 mb-0">
+                  Mỗi mẫu máy có danh sách phụ kiện đi kèm cố định (Pin đầy 100%, sạc zin, nắp cap trước/sau, hood, túi chống sốc) tích chọn trực tiếp trên phiếu.
+                </p>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-3 rounded-4 h-100" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                <div class="d-flex align-items-center gap-2 mb-2 text-success fw-bold">
+                  <i class="bi bi-3-circle-fill fs-5"></i> Tách bạch Phí thuê & Tiền cọc
+                </div>
+                <p class="small text-light text-opacity-75 mb-0">
+                  Hệ thống phân tách rõ khoản phí dịch vụ thuê máy và khoản tiền cọc bảo đảm tài sản. Tự động đối soát số tiền cần hoàn lại cho khách.
+                </p>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-3 rounded-4 h-100" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                <div class="d-flex align-items-center gap-2 mb-2 text-warning fw-bold">
+                  <i class="bi bi-4-circle-fill fs-5"></i> Đối soát Trả máy & Hoàn cọc
+                </div>
+                <p class="small text-light text-opacity-75 mb-0">
+                  Khi trả thiết bị, hệ thống lập biên bản nhận lại, tự động tính thời gian quá hạn (nếu quá 30 phút ân hạn) và hoàn cọc minh bạch.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/client-footer') %>

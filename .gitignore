@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+scr/node_modules/
+
+# Environment secrets
+.env
+scr/.env
+setup/.env
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Microsoft Office temporary lock files
+~$*.doc
+~$*.docx
+~$*.ppt
+~$*.pptx
+~$*.xlsx

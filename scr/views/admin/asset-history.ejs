@@ -1,0 +1,237 @@
+<%- include('../partials/admin-header') %>
+<%
+    const a = typeof asset !== 'undefined' && asset ? asset : {};
+    const rentalHistory = typeof history !== 'undefined' && Array.isArray(history) ? history : [];
+    const inspectionList = typeof inspections !== 'undefined' && Array.isArray(inspections) ? inspections : [];
+
+    function parseChecklist(raw) {
+        if (!raw) return null;
+        if (typeof raw === 'object') return raw;
+        try {
+            return JSON.parse(raw);
+        } catch (e) {
+            return null;
+        }
+    }
+%>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb small mb-1">
+                <li class="breadcrumb-item"><a href="/admin/equipment" class="text-decoration-none">Quản lý Kho máy</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Hồ sơ Vòng đời Máy vật lý: <%= a.asset_code %></li>
+            </ol>
+        </nav>
+        <h2 class="h4 fw-bold mb-0">
+            <i class="bi bi-upc-scan text-primary me-2"></i>Lịch sử Vận hành &amp; Kiểm tra Máy: <span class="code-badge text-primary"><%= a.asset_code %></span>
+        </h2>
+    </div>
+    <a href="/admin/equipment" class="btn btn-outline-secondary fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i>Quay lại Kho thiết bị
+    </a>
+</div>
+
+<!-- KHỐI 1: HỒ SƠ CHI TIẾT MÁY VẬT LÝ & CẬP NHẬT NHANH TRẠNG THÁI -->
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-7">
+        <div class="card-admin p-4 h-100">
+            <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+                <div>
+                    <span class="badge bg-dark fs-6 code-badge me-2"><%= a.asset_code %></span>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle code-badge">Serial: <%= a.serial_number || 'N/A' %></span>
+                    <h4 class="fw-bold text-dark mt-2 mb-1"><%= a.product_name || a.name %></h4>
+                    <div class="text-muted small">
+                        Danh mục: <strong><%= a.category_name || 'Thiết bị nhiếp ảnh' %></strong>
+                        <% if (a.brand_name) { %> • Hãng: <strong><%= a.brand_name %></strong> <% } %>
+                    </div>
+                </div>
+                <div>
+                    <% if (a.status === 'ACTIVE') { %>
+                        <span class="badge bg-success fs-6 px-3 py-2"><i class="bi bi-check-circle-fill me-1"></i>ACTIVE (Sẵn sàng)</span>
+                    <% } else if (a.status === 'OUT') { %>
+                        <span class="badge bg-primary fs-6 px-3 py-2"><i class="bi bi-camera-video-fill me-1"></i>OUT (Đang cho thuê)</span>
+                    <% } else if (a.status === 'MAINTENANCE') { %>
+                        <span class="badge bg-warning text-dark fs-6 px-3 py-2"><i class="bi bi-tools me-1"></i>MAINTENANCE (Bảo dưỡng)</span>
+                    <% } else { %>
+                        <span class="badge bg-secondary fs-6 px-3 py-2"><%= a.status %></span>
+                    <% } %>
+                </div>
+            </div>
+
+            <div class="row g-3 bg-light rounded-3 p-3 border mb-3">
+                <div class="col-sm-4">
+                    <div class="small text-muted">Đơn giá thuê</div>
+                    <div class="fw-bold text-success fs-5"><%= formatCurrency(a.daily_rate || 0) %><small class="fs-6 text-muted">/ngày</small></div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="small text-muted">Mức tiền cọc chuẩn</div>
+                    <div class="fw-bold text-primary fs-5"><%= formatCurrency(a.deposit_amount || 0) %></div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="small text-muted">Tổng số lượt đã cho thuê</div>
+                    <div class="fw-bold text-dark fs-5"><%= rentalHistory.length %> lượt</div>
+                </div>
+            </div>
+
+            <div class="small">
+                <div class="fw-semibold text-dark mb-1"><i class="bi bi-box2-heart text-primary me-1"></i>Phụ kiện tiêu chuẩn theo máy:</div>
+                <div class="text-muted mb-2"><%= a.standard_accessories || 'Đầy đủ pin, sạc, nắp đậy, dây đeo, túi chống sốc' %></div>
+                <div class="fw-semibold text-dark mb-1"><i class="bi bi-clipboard2-pulse text-success me-1"></i>Ghi chú tình trạng ngoại hình hiện tại:</div>
+                <div class="p-2 bg-warning-subtle text-dark rounded border border-warning-subtle"><%= a.condition_note || 'Hoạt động tốt, không có ghi chú bất thường.' %></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form cập nhật nhanh trạng thái máy -->
+    <div class="col-12 col-lg-5">
+        <div class="card-admin p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-sliders text-primary me-2"></i>Cập nhật Trạng thái &amp; Bảo dưỡng</h5>
+            <form action="/admin/assets/<%= a.id %>/update" method="POST">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Trạng thái khai thác trong kho</label>
+                    <select name="status" class="form-select fw-semibold">
+                        <option value="ACTIVE" <%= a.status === 'ACTIVE' ? 'selected' : '' %>>ACTIVE — Sẵn sàng cho thuê tại kho</option>
+                        <option value="OUT" <%= a.status === 'OUT' ? 'selected' : '' %>>OUT — Đang bàn giao cho khách thuê</option>
+                        <option value="MAINTENANCE" <%= a.status === 'MAINTENANCE' ? 'selected' : '' %>>MAINTENANCE — Đang vệ sinh sensor / sửa chữa</option>
+                        <option value="RETIRED" <%= a.status === 'RETIRED' ? 'selected' : '' %>>RETIRED — Ngừng khai thác cho thuê</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Ghi chú tình trạng kỹ thuật / ngoại hình</label>
+                    <textarea name="condition_note" class="form-control" rows="3" placeholder="Cập nhật tình trạng sensor, kính ngắm, vòng zoom, số shot..."><%= a.condition_note || '' %></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>Lưu cập nhật trạng thái máy
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- KHỐI 2: BẢNG LỊCH SỬ CÁC LẦN CHO THUÊ CỦA CHIẾC MÁY NÀY -->
+<div class="card-admin overflow-hidden mb-4">
+    <div class="p-3 px-4 border-bottom bg-light d-flex align-items-center justify-content-between">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-calendar2-range-fill text-primary me-2"></i>Lịch sử các lần Phân bổ &amp; Cho thuê (<%= rentalHistory.length %>)</h5>
+            <small class="text-muted">Truy vết đầy đủ những khách hàng nào đã từng thuê chiếc máy <strong><%= a.asset_code %></strong> này</small>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Mã phiếu thuê</th>
+                    <th>Khách hàng</th>
+                    <th>Số điện thoại</th>
+                    <th>Lịch thuê dự kiến</th>
+                    <th>Thời gian bàn giao thực tế</th>
+                    <th>Thời gian trả thực tế</th>
+                    <th>Trạng thái giữ máy</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (rentalHistory.length === 0) { %>
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">Chiếc máy này chưa phát sinh lịch sử cho thuê nào.</td>
+                </tr>
+                <% } %>
+                <% rentalHistory.forEach(h => { %>
+                <tr>
+                    <td>
+                        <a href="/admin/bookings/<%= h.booking_id || h.id %>" class="fw-bold text-decoration-none code-badge">
+                            <%= h.booking_code %>
+                        </a>
+                    </td>
+                    <td class="fw-semibold text-dark"><%= h.customer_name || h.full_name %></td>
+                    <td><%= h.customer_phone || h.phone %></td>
+                    <td class="small">
+                        <div><%= formatDateTime(h.start_at) %></div>
+                        <div class="text-muted">→ <%= formatDateTime(h.end_at) %></div>
+                    </td>
+                    <td class="small fw-semibold text-primary"><%= formatDateTime(h.handed_over_at) %></td>
+                    <td class="small fw-semibold text-success"><%= formatDateTime(h.returned_at) %></td>
+                    <td>
+                        <% if (h.allocation_status === 'OUT') { %>
+                            <span class="badge bg-primary">Đang giao khách (OUT)</span>
+                        <% } else if (h.allocation_status === 'RETURNED') { %>
+                            <span class="badge bg-success">Đã trả về kho (RETURNED)</span>
+                        <% } else { %>
+                            <span class="badge bg-warning text-dark">Đã giữ lịch (<%= h.allocation_status || h.booking_status %>)</span>
+                        <% } %>
+                    </td>
+                </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- KHỐI 3: LỊCH SỬ BIÊN BẢN KIỂM TRA GIAO / TRẢ (INSPECTIONS) -->
+<div class="card-admin overflow-hidden">
+    <div class="p-3 px-4 border-bottom bg-light">
+        <h5 class="fw-bold mb-0"><i class="bi bi-clipboard2-check-fill text-success me-2"></i>Nhật ký Biên bản Kiểm tra Bàn giao &amp; Nhận trả (<%= inspectionList.length %>)</h5>
+        <small class="text-muted">Đối chiếu tình trạng ngoại hình, cảm biến, ống kính và phụ kiện qua từng lần giao/nhận</small>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Thời điểm kiểm tra</th>
+                    <th>Loại biên bản</th>
+                    <th>Mã phiếu thuê</th>
+                    <th>Checklist kỹ thuật</th>
+                    <th>Ghi chú biên bản</th>
+                    <th>Đề xuất phí hỏng</th>
+                    <th>Người kiểm tra</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (inspectionList.length === 0) { %>
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">Chưa có biên bản kiểm tra nào cho thiết bị này.</td>
+                </tr>
+                <% } %>
+                <% inspectionList.forEach(ins => {
+                    const chk = parseChecklist(ins.checklist_result);
+                %>
+                <tr>
+                    <td class="small fw-semibold"><%= formatDateTime(ins.inspected_at) %></td>
+                    <td>
+                        <% if (ins.inspection_type === 'HANDOVER') { %>
+                            <span class="badge bg-primary"><i class="bi bi-box-arrow-right me-1"></i>LÚC GIAO MÁY (HANDOVER)</span>
+                        <% } else { %>
+                            <span class="badge bg-success"><i class="bi bi-box-arrow-in-down-left me-1"></i>LÚC NHẬN TRẢ (RETURN)</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <% if (ins.booking_id) { %>
+                            <a href="/admin/bookings/<%= ins.booking_id %>" class="fw-bold code-badge text-decoration-none"><%= ins.booking_code %></a>
+                        <% } else { %>
+                            <span class="code-badge"><%= ins.booking_code || '—' %></span>
+                        <% } %>
+                    </td>
+                    <td class="small">
+                        <% if (chk) { %>
+                            <div class="d-flex flex-wrap gap-1">
+                                <% Object.entries(chk).forEach(([k, v]) => { %>
+                                    <span class="badge bg-light text-dark border"><%= k %>: <strong><%= v %></strong></span>
+                                <% }) %>
+                            </div>
+                        <% } else { %>
+                            <span class="text-muted"><%= ins.checklist_result || 'Đạt chuẩn' %></span>
+                        <% } %>
+                    </td>
+                    <td><%= ins.condition_notes || '—' %></td>
+                    <td class="fw-bold <%= Number(ins.damage_fee_proposed) > 0 ? 'text-danger' : 'text-muted' %>">
+                        <%= formatCurrency(ins.damage_fee_proposed || 0) %>
+                    </td>
+                    <td class="small text-muted"><%= ins.inspector_name || 'Nhân viên kỹ thuật' %></td>
+                </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<%- include('../partials/admin-footer') %>

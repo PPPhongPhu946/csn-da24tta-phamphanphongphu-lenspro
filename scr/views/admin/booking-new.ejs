@@ -1,0 +1,347 @@
+<%- include('../partials/admin-header') %>
+<%
+    const customerList = typeof customers !== 'undefined' && Array.isArray(customers) ? customers : [];
+    const assetList = typeof availableAssets !== 'undefined' && Array.isArray(availableAssets)
+        ? availableAssets
+        : (typeof assets !== 'undefined' && Array.isArray(assets) ? assets : []);
+    const defaultStart = typeof defaultDates !== 'undefined' && defaultDates.start_at
+        ? defaultDates.start_at
+        : (typeof cartDates !== 'undefined' && cartDates.start_at ? cartDates.start_at : '');
+    const defaultEnd = typeof defaultDates !== 'undefined' && defaultDates.end_at
+        ? defaultDates.end_at
+        : (typeof cartDates !== 'undefined' && cartDates.end_at ? cartDates.end_at : '');
+    const selectedCustomerId = typeof preselectedCustomerId !== 'undefined' ? preselectedCustomerId : '';
+%>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill fw-semibold mb-1">
+            <i class="bi bi-plus-circle-dotted me-1"></i>Nghiệp vụ Quầy Giao dịch
+        </span>
+        <h2 class="h4 fw-bold mb-0">Lập Phiếu Thuê Thiết Bị Trực Tiếp Tại Quầy (POS)</h2>
+    </div>
+    <a href="/admin/bookings" class="btn btn-outline-secondary fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i>Danh sách phiếu thuê
+    </a>
+</div>
+
+<form action="/admin/bookings/create" method="POST" id="createBookingForm">
+    <div class="row g-4">
+        <!-- Cột trái: 3 Bước chọn Khách hàng, Thời gian, Thiết bị -->
+        <div class="col-12 col-xl-8">
+            <!-- BƯỚC 1: CHỌN KHÁCH HÀNG CÓ SẴN HOẶC NHẬP KHÁCH HÀNG MỚI -->
+            <div class="card-admin p-4 mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h5 class="fw-bold mb-0">
+                        <span class="badge bg-primary me-2">Bước 1</span>Thông tin Khách hàng Thuê máy
+                    </h5>
+                    <span class="small text-muted">Chọn khách quen hoặc nhập nhanh khách mới ngay tại quầy</span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Chọn khách hàng đã có trong hệ thống</label>
+                    <select name="customer_id" id="customerSelect" class="form-select">
+                        <option value="">-- Khách hàng mới (Nhập thông tin bên dưới) --</option>
+                        <% customerList.forEach(c => { %>
+                            <option value="<%= c.id %>" <%= String(selectedCustomerId) === String(c.id) ? 'selected' : '' %>>
+                                <%= c.full_name %> — SĐT: <%= c.phone %> — CCCD: <%= c.id_card || 'Chưa cập nhật' %>
+                            </option>
+                        <% }) %>
+                    </select>
+                </div>
+
+                <div id="newCustomerBlock" class="p-3 rounded-3 bg-light border">
+                    <div class="fw-bold text-primary small mb-2">
+                        <i class="bi bi-person-plus-fill me-1"></i>Nhập thông tin Khách hàng mới (Nếu chưa chọn ở trên):
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Họ và tên khách thuê <span class="text-danger">*</span></label>
+                            <input type="text" name="new_customer_name" id="newCustomerName" class="form-control" placeholder="VD: Nguyễn Minh Khôi">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Số điện thoại liên hệ <span class="text-danger">*</span></label>
+                            <input type="text" name="new_customer_phone" id="newCustomerPhone" class="form-control" placeholder="VD: 0912345678">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Số CCCD / CMND (Bắt buộc đối chiếu) <span class="text-danger">*</span></label>
+                            <input type="text" name="new_customer_id_card" id="newCustomerIdCard" class="form-control code-badge" placeholder="VD: 086202009999">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Địa chỉ hiện tại</label>
+                            <input type="text" name="new_customer_address" class="form-control" placeholder="Số nhà, đường, phường/xã, tỉnh/TP">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BƯỚC 2: CHỌN THỜI GIAN NHẬN MÁY & TRẢ DỰ KIẾN -->
+            <div class="card-admin p-4 mb-4">
+                <h5 class="fw-bold mb-3">
+                    <span class="badge bg-primary me-2">Bước 2</span>Thời gian Nhận máy &amp; Hạn trả Dự kiến
+                </h5>
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">Thời điểm bàn giao máy <span class="text-danger">*</span></label>
+                        <input type="datetime-local" name="start_at" id="startAtInput" class="form-control fw-semibold" value="<%= defaultStart %>" required>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">Thời điểm hẹn trả máy <span class="text-danger">*</span></label>
+                        <input type="datetime-local" name="end_at" id="endAtInput" class="form-control fw-semibold" value="<%= defaultEnd %>" required>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="p-2 bg-primary-subtle text-primary border border-primary-subtle rounded-3 text-center">
+                            <div class="small fw-semibold">Số ngày tính</div>
+                            <div class="h4 fw-bold mb-0" id="rentalDaysBadge">1</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2">
+                    <i class="bi bi-info-circle me-1"></i>Hệ thống làm tròn chu kỳ thuê theo mỗi 24 giờ (tối thiểu 1 ngày). Trả trễ quá 30 phút so với giờ hẹn sẽ được gợi ý tính phí trả trễ tự động.
+                </div>
+            </div>
+
+            <!-- BƯỚC 3: TÍCH CHỌN CÁC THIẾT BỊ VẬT LÝ ĐANG SẴN SÀNG (availableAssets) -->
+            <div class="card-admin overflow-hidden">
+                <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-0">
+                            <span class="badge bg-primary me-2">Bước 3</span>Chọn Máy Vật Lý Sẵn Sàng trong Kho (<%= assetList.length %> máy sẵn sàng)
+                        </h5>
+                        <small class="text-muted">Tích chọn đích danh từng chiếc máy theo Mã tài sản và Số Serial</small>
+                    </div>
+                    <input type="text" id="filterAssetPos" class="form-control form-control-sm" style="max-width: 240px;" placeholder="Lọc nhanh tên máy, mã máy...">
+                </div>
+
+                <div class="table-responsive" style="max-height: 480px;">
+                    <table class="table table-hover mb-0" id="posAssetsTable">
+                        <thead class="sticky-top">
+                            <tr>
+                                <th style="width: 48px;" class="text-center">Chọn</th>
+                                <th>Mã máy &amp; Serial</th>
+                                <th>Tên dòng thiết bị</th>
+                                <th>Tình trạng máy hiện tại</th>
+                                <th class="text-end">Đơn giá / ngày</th>
+                                <th class="text-end">Tiền cọc chuẩn</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (assetList.length === 0) { %>
+                            <tr>
+                                <td colspan="6" class="text-center py-5 text-muted">
+                                    Hiện không có máy vật lý nào ở trạng thái sẵn sàng trong kho.
+                                </td>
+                            </tr>
+                            <% } %>
+                            <% assetList.forEach(a => { %>
+                            <tr class="pos-asset-row" style="cursor: pointer;" onclick="toggleRowCheckbox(event, 'chk_asset_<%= a.id %>')">
+                                <td class="text-center">
+                                    <input class="form-check-input asset-checkbox fs-5"
+                                           type="checkbox"
+                                           name="asset_ids"
+                                           id="chk_asset_<%= a.id %>"
+                                           value="<%= a.id %>"
+                                           data-code="<%= a.asset_code %>"
+                                           data-name="<%= a.product_name || a.name %>"
+                                           data-rate="<%= a.daily_rate || 0 %>"
+                                           data-deposit="<%= a.deposit_amount || 0 %>">
+                                </td>
+                                <td>
+                                    <span class="badge bg-dark code-badge"><%= a.asset_code %></span>
+                                    <div class="small text-primary fw-semibold code-badge">S/N: <%= a.serial_number || '—' %></div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-dark"><%= a.product_name || a.name %></div>
+                                    <span class="badge bg-light text-secondary border"><%= a.category_name || 'Thiết bị' %></span>
+                                </td>
+                                <td class="small text-muted" style="max-width: 230px;">
+                                    <%= a.condition_note || 'Mới đẹp, hoạt động hoàn hảo' %>
+                                </td>
+                                <td class="text-end fw-bold text-success"><%= formatCurrency(a.daily_rate) %></td>
+                                <td class="text-end fw-bold text-primary"><%= formatCurrency(a.deposit_amount) %></td>
+                            </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: BƯỚC 4: TẠM TÍNH TỰ ĐỘNG & XÁC NHẬN TẠO PHIẾU -->
+        <div class="col-12 col-xl-4">
+            <div class="card-admin p-4 sticky-top" style="top: 84px;">
+                <h5 class="fw-bold mb-3">
+                    <span class="badge bg-success me-2">Bước 4</span>Bảng Tạm Tính &amp; Thu Tiền
+                </h5>
+
+                <div class="p-3 rounded-3 bg-light border mb-3">
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span class="text-muted">Số thiết bị đã chọn:</span>
+                        <strong class="text-dark"><span id="summaryAssetCount">0</span> máy</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span class="text-muted">Số ngày tính phí thuê:</span>
+                        <strong class="text-dark"><span id="summaryDays">1</span> ngày</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span class="text-muted">Đơn giá thuê / ngày (tổng máy):</span>
+                        <strong class="text-dark" id="summaryDailySum">0 ₫</strong>
+                    </div>
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold text-dark">Tổng phí thuê:</span>
+                        <span class="h5 fw-bold text-success mb-0" id="summaryTotalRental">0 ₫</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold text-dark">Tổng tiền cọc yêu cầu:</span>
+                        <span class="h5 fw-bold text-primary mb-0" id="summaryTotalDeposit">0 ₫</span>
+                    </div>
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-bold text-uppercase small text-danger">Tổng cần thu lúc giao:</span>
+                        <span class="h4 fw-bold text-danger mb-0" id="summaryGrandTotal">0 ₫</span>
+                    </div>
+                </div>
+
+                <!-- Danh sách tóm tắt các máy đang chọn -->
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-muted">Thiết bị đã tích chọn:</label>
+                    <div id="selectedAssetsPreview" class="small text-muted fst-italic p-2 border rounded bg-white">
+                        Chưa chọn thiết bị nào. Vui lòng tích chọn ít nhất 1 máy ở Bước 3.
+                    </div>
+                </div>
+
+                <!-- Tùy chọn thu tiền & bàn giao ngay -->
+                <div class="mb-3 p-3 rounded-3 bg-primary-subtle border border-primary-subtle">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="collect_payment_now" id="collectPaymentNow" value="1" checked>
+                        <label class="form-check-label fw-bold text-dark small" for="collectPaymentNow">
+                            Thu đủ Tiền thuê + Tiền cọc ngay tại quầy
+                        </label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="handover_now" id="handoverNow" value="1" checked>
+                        <label class="form-check-label fw-semibold text-primary small" for="handoverNow">
+                            Bàn giao máy ngay (Chuyển sang Đang thuê)
+                        </label>
+                    </div>
+                    <div class="mt-2">
+                        <label class="form-label small fw-semibold mb-1">Phương thức thanh toán:</label>
+                        <select name="payment_method" class="form-select form-select-sm">
+                            <option value="BANK_TRANSFER">Chuyển khoản Ngân hàng (QR)</option>
+                            <option value="CASH">Tiền mặt tại quầy</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Ghi chú phiếu thuê / Giấy tờ thế chấp</label>
+                    <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="VD: Đã đối chiếu CCCD gốc + giữ cavet xe / cọc chuyển khoản đủ..."></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow">
+                    <i class="bi bi-check2-circle me-1"></i>Tạo Phiếu Thuê &amp; Lưu Hệ Thống
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+    function formatVND(num) {
+        return new Intl.NumberFormat('vi-VN').format(Math.round(num || 0)) + ' ₫';
+    }
+
+    function toggleRowCheckbox(event, checkboxId) {
+        if (event.target.tagName === 'INPUT') return;
+        const cb = document.getElementById(checkboxId);
+        if (cb) {
+            cb.checked = !cb.checked;
+            recalculateBookingTotals();
+        }
+    }
+
+    function calcDays() {
+        const sVal = document.getElementById('startAtInput').value;
+        const eVal = document.getElementById('endAtInput').value;
+        if (!sVal || !eVal) return 1;
+        const s = new Date(sVal);
+        const e = new Date(eVal);
+        const diffHours = (e - s) / (1000 * 60 * 60);
+        if (isNaN(diffHours) || diffHours <= 0) return 1;
+        return Math.max(1, Math.ceil(diffHours / 24));
+    }
+
+    function recalculateBookingTotals() {
+        const days = calcDays();
+        document.getElementById('rentalDaysBadge').innerText = days;
+        document.getElementById('summaryDays').innerText = days;
+
+        const checked = Array.from(document.querySelectorAll('.asset-checkbox:checked'));
+        let dailySum = 0;
+        let totalDeposit = 0;
+        const previewHtml = [];
+
+        checked.forEach(cb => {
+            const rate = Number(cb.dataset.rate || 0);
+            const dep = Number(cb.dataset.deposit || 0);
+            const code = cb.dataset.code || '';
+            const name = cb.dataset.name || '';
+            dailySum += rate;
+            totalDeposit += dep;
+            previewHtml.push(`<div class="d-flex justify-content-between py-1 border-bottom">
+                <span><strong class="code-badge text-primary">${code}</strong> — ${name}</span>
+                <span class="fw-semibold">${formatVND(rate)}/ngày</span>
+            </div>`);
+        });
+
+        const totalRental = dailySum * days;
+        const grandTotal = totalRental + totalDeposit;
+
+        document.getElementById('summaryAssetCount').innerText = checked.length;
+        document.getElementById('summaryDailySum').innerText = formatVND(dailySum);
+        document.getElementById('summaryTotalRental').innerText = formatVND(totalRental);
+        document.getElementById('summaryTotalDeposit').innerText = formatVND(totalDeposit);
+        document.getElementById('summaryGrandTotal').innerText = formatVND(grandTotal);
+
+        const previewBox = document.getElementById('selectedAssetsPreview');
+        if (checked.length === 0) {
+            previewBox.innerHTML = 'Chưa chọn thiết bị nào. Vui lòng tích chọn ít nhất 1 máy ở Bước 3.';
+        } else {
+            previewBox.innerHTML = previewHtml.join('');
+        }
+    }
+
+    // Ẩn/hiện khung nhập khách hàng mới khi chọn khách có sẵn
+    const customerSelect = document.getElementById('customerSelect');
+    const newCustomerBlock = document.getElementById('newCustomerBlock');
+    function updateCustomerMode() {
+        if (customerSelect.value) {
+            newCustomerBlock.style.opacity = '0.55';
+        } else {
+            newCustomerBlock.style.opacity = '1';
+        }
+    }
+
+    customerSelect.addEventListener('change', updateCustomerMode);
+    document.getElementById('startAtInput').addEventListener('change', recalculateBookingTotals);
+    document.getElementById('endAtInput').addEventListener('change', recalculateBookingTotals);
+    document.querySelectorAll('.asset-checkbox').forEach(cb => {
+        cb.addEventListener('change', recalculateBookingTotals);
+    });
+
+    const filterAssetPos = document.getElementById('filterAssetPos');
+    if (filterAssetPos) {
+        filterAssetPos.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            document.querySelectorAll('#posAssetsTable tbody tr.pos-asset-row').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+            });
+        });
+    }
+
+    updateCustomerMode();
+    recalculateBookingTotals();
+</script>
+
+<%- include('../partials/admin-footer') %>

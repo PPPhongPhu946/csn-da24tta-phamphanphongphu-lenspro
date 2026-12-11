@@ -1,0 +1,168 @@
+<%- include('../partials/admin-header') %>
+<%
+    const bookingList = typeof bookings !== 'undefined' && Array.isArray(bookings) ? bookings : [];
+    const flt = typeof filters !== 'undefined' && filters ? filters : {};
+    const currentStatus = flt.status || (typeof statusFilter !== 'undefined' ? statusFilter : 'ALL');
+    const searchQuery = flt.q || (typeof search !== 'undefined' ? search : '');
+
+    function statusBadge(status, isOverdue) {
+        let html = '';
+        if (status === 'PENDING') {
+            html = '<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>PENDING — Chờ duyệt</span>';
+        } else if (status === 'CONFIRMED') {
+            html = '<span class="badge bg-info text-dark"><i class="bi bi-check2-circle me-1"></i>CONFIRMED — Đã duyệt</span>';
+        } else if (status === 'IN_PROGRESS') {
+            html = '<span class="badge bg-primary"><i class="bi bi-camera-video-fill me-1"></i>IN_PROGRESS — Đang thuê</span>';
+        } else if (status === 'RETURNED') {
+            html = '<span class="badge bg-secondary"><i class="bi bi-box-arrow-in-down-left me-1"></i>RETURNED — Chờ hoàn cọc</span>';
+        } else if (status === 'COMPLETED') {
+            html = '<span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>COMPLETED — Hoàn tất</span>';
+        } else if (status === 'CANCELLED') {
+            html = '<span class="badge bg-dark"><i class="bi bi-x-circle me-1"></i>CANCELLED — Đã hủy</span>';
+        } else {
+            html = `<span class="badge bg-secondary">${status}</span>`;
+        }
+        if (isOverdue) {
+            html += ' <span class="badge bg-danger ms-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>QUÁ HẠN</span>';
+        }
+        return html;
+    }
+%>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill fw-semibold mb-1">
+            <i class="bi bi-journal-check me-1"></i>Quản lý Giao dịch Cho thuê
+        </span>
+        <h2 class="h4 fw-bold mb-0">Danh sách Phiếu Thuê – Bàn Giao – Nhận Trả Thiết Bị</h2>
+    </div>
+    <a href="/admin/bookings/new" class="btn btn-primary fw-semibold shadow-sm">
+        <i class="bi bi-plus-circle-fill me-1"></i>Lập phiếu thuê tại quầy
+    </a>
+</div>
+
+<!-- Bộ lọc trạng thái & Tìm kiếm -->
+<div class="card-admin p-3 mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <!-- Các nút lọc trạng thái -->
+        <div class="d-flex flex-wrap gap-1">
+            <%
+                const filterButtons = [
+                    { key: 'ALL', label: 'Tất cả', icon: 'bi-collection' },
+                    { key: 'PENDING', label: 'Chờ duyệt', icon: 'bi-hourglass-split' },
+                    { key: 'CONFIRMED', label: 'Đã duyệt', icon: 'bi-check2-circle' },
+                    { key: 'IN_PROGRESS', label: 'Đang thuê', icon: 'bi-camera-video' },
+                    { key: 'OVERDUE', label: 'Quá hạn', icon: 'bi-exclamation-octagon' },
+                    { key: 'RETURNED', label: 'Chờ hoàn cọc', icon: 'bi-box-arrow-in-down-left' },
+                    { key: 'COMPLETED', label: 'Hoàn tất', icon: 'bi-patch-check' }
+                ];
+            %>
+            <% filterButtons.forEach(f => {
+                const isActive = (currentStatus || 'ALL') === f.key || (!currentStatus && f.key === 'ALL');
+            %>
+                <a href="/admin/bookings?status=<%= f.key === 'ALL' ? '' : f.key %><%= searchQuery ? '&q=' + encodeURIComponent(searchQuery) : '' %>"
+                   class="btn btn-sm <%= isActive ? (f.key === 'OVERDUE' ? 'btn-danger' : 'btn-primary') : 'btn-outline-secondary' %> fw-semibold">
+                    <i class="bi <%= f.icon %> me-1"></i><%= f.label %>
+                </a>
+            <% }) %>
+        </div>
+
+        <!-- Ô tìm kiếm mã phiếu / tên khách / SĐT -->
+        <form action="/admin/bookings" method="GET" class="d-flex gap-2 flex-grow-1" style="max-width: 420px;">
+            <% if (currentStatus && currentStatus !== 'ALL') { %>
+                <input type="hidden" name="status" value="<%= currentStatus %>">
+            <% } %>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" id="quickBookingSearch" class="form-control" value="<%= searchQuery %>" placeholder="Mã phiếu (BK-...), Tên khách, SĐT...">
+                <button type="submit" class="btn btn-dark fw-semibold">Tìm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bảng danh sách phiếu thuê -->
+<div class="card-admin overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="bookingsTable">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Khách hàng &amp; SĐT</th>
+                    <th>Thời gian nhận — trả</th>
+                    <th>Trạng thái vận hành</th>
+                    <th>Tổng phí thuê</th>
+                    <th>Tiền cọc</th>
+                    <th>Phí phát sinh</th>
+                    <th class="text-end">Thao tác nghiệp vụ</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (bookingList.length === 0) { %>
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        <i class="bi bi-journal-x fs-2 d-block mb-2"></i>
+                        Không có phiếu thuê nào khớp với bộ lọc hiện tại.
+                    </td>
+                </tr>
+                <% } %>
+                <% bookingList.forEach(b => {
+                    const extraFee = Number(b.total_late_fee || 0) + Number(b.total_damage_fee || 0);
+                %>
+                <tr class="booking-row <%= b.is_overdue ? 'table-danger bg-opacity-10' : '' %>">
+                    <td>
+                        <a href="/admin/bookings/<%= b.id %>" class="fw-bold text-decoration-none code-badge fs-6">
+                            <%= b.booking_code %>
+                        </a>
+                        <div class="small text-muted">Tạo: <%= formatDateTime(b.created_at) %></div>
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark"><%= b.customer_name || b.full_name %></div>
+                        <div class="small text-muted"><i class="bi bi-telephone me-1"></i><%= b.customer_phone || b.phone %></div>
+                    </td>
+                    <td class="small">
+                        <div><span class="text-muted">Nhận:</span> <strong><%= formatDateTime(b.start_at) %></strong></div>
+                        <div><span class="text-muted">Trả:</span> <strong class="<%= b.is_overdue ? 'text-danger' : '' %>"><%= formatDateTime(b.end_at) %></strong></div>
+                    </td>
+                    <td>
+                        <%- statusBadge(b.status, b.is_overdue) %>
+                    </td>
+                    <td class="fw-bold text-dark"><%= formatCurrency(b.total_rental_fee) %></td>
+                    <td class="fw-semibold text-primary"><%= formatCurrency(b.total_deposit_fee) %></td>
+                    <td>
+                        <% if (extraFee > 0) { %>
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold">
+                                +<%= formatCurrency(extraFee) %>
+                            </span>
+                        <% } else { %>
+                            <span class="text-muted small">0 ₫</span>
+                        <% } %>
+                    </td>
+                    <td class="text-end">
+                        <a href="/admin/bookings/<%= b.id %>" class="btn btn-sm <%= b.is_overdue ? 'btn-danger' : 'btn-primary' %> fw-semibold shadow-sm">
+                            <i class="bi bi-sliders2-vertical me-1"></i>Xem &amp; Xử lý
+                        </a>
+                        <a href="/admin/bookings/<%= b.id %>/print" target="_blank" class="btn btn-sm btn-outline-secondary ms-1" title="In hợp đồng & biên bản">
+                            <i class="bi bi-printer"></i>
+                        </a>
+                    </td>
+                </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const quickBookingSearch = document.getElementById('quickBookingSearch');
+    if (quickBookingSearch) {
+        quickBookingSearch.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            document.querySelectorAll('#bookingsTable tbody tr.booking-row').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+            });
+        });
+    }
+</script>
+
+<%- include('../partials/admin-footer') %>

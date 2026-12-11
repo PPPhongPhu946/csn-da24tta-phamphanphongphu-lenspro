@@ -1,0 +1,496 @@
+<%- include('../partials/admin-header') %>
+<%
+    const assetList = typeof assets !== 'undefined' && Array.isArray(assets) ? assets : [];
+    const productList = typeof products !== 'undefined' && Array.isArray(products) ? products : [];
+    const categoryList = typeof categories !== 'undefined' && Array.isArray(categories) ? categories : [];
+    const brandList = typeof brands !== 'undefined' && Array.isArray(brands) ? brands : [];
+
+    const countActive = assetList.filter(a => a.status === 'ACTIVE').length;
+    const countOut = assetList.filter(a => a.status === 'OUT').length;
+    const countMaint = assetList.filter(a => a.status === 'MAINTENANCE').length;
+    const countRetired = assetList.filter(a => a.status === 'RETIRED').length;
+
+    function assetStatusBadge(status) {
+        switch (status) {
+            case 'ACTIVE':
+                return '<span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i>ACTIVE — Sẵn sàng</span>';
+            case 'OUT':
+                return '<span class="badge bg-primary"><i class="bi bi-camera-video-fill me-1"></i>OUT — Đang cho thuê</span>';
+            case 'MAINTENANCE':
+                return '<span class="badge bg-warning text-dark"><i class="bi bi-tools me-1"></i>MAINTENANCE — Bảo dưỡng</span>';
+            case 'RETIRED':
+                return '<span class="badge bg-secondary"><i class="bi bi-slash-circle me-1"></i>RETIRED — Ngừng khai thác</span>';
+            default:
+                return `<span class="badge bg-secondary">${status}</span>`;
+        }
+    }
+%>
+
+<!-- Header & Nút mở các Modal Thêm mới -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill fw-semibold mb-1">
+            <i class="bi bi-camera2 me-1"></i>Quản lý Thiết bị &amp; Kho Tài sản Vật lý
+        </span>
+        <h2 class="h4 fw-bold mb-0">Danh mục Dòng máy &amp; Từng chiếc máy theo Số Serial</h2>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAddAsset">
+            <i class="bi bi-plus-circle-fill me-1"></i>Thêm Máy vật lý (Serial)
+        </button>
+        <button type="button" class="btn btn-dark fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAddProduct">
+            <i class="bi bi-box-seam-fill me-1"></i>Thêm Mẫu thiết bị mới
+        </button>
+        <button type="button" class="btn btn-outline-secondary fw-semibold" data-bs-toggle="modal" data-bs-target="#modalAddCategoryBrand">
+            <i class="bi bi-tags-fill me-1"></i>+ Danh mục / Hãng
+        </button>
+    </div>
+</div>
+
+<!-- Thống kê nhanh Kho máy vật lý -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card-admin p-3 border-start border-4 border-success">
+            <div class="text-muted small fw-semibold">Sẵn sàng tại kho (ACTIVE)</div>
+            <div class="h3 fw-bold text-success mb-0"><%= countActive %> <small class="fs-6 fw-normal text-muted">máy</small></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-admin p-3 border-start border-4 border-primary">
+            <div class="text-muted small fw-semibold">Đang khách thuê (OUT)</div>
+            <div class="h3 fw-bold text-primary mb-0"><%= countOut %> <small class="fs-6 fw-normal text-muted">máy</small></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-admin p-3 border-start border-4 border-warning">
+            <div class="text-muted small fw-semibold">Đang bảo dưỡng (MAINTENANCE)</div>
+            <div class="h3 fw-bold text-warning-emphasis mb-0"><%= countMaint %> <small class="fs-6 fw-normal text-muted">máy</small></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card-admin p-3 border-start border-4 border-secondary">
+            <div class="text-muted small fw-semibold">Tổng dòng sản phẩm</div>
+            <div class="h3 fw-bold text-dark mb-0"><%= productList.length %> <small class="fs-6 fw-normal text-muted">mẫu (<%= assetList.length %> máy)</small></div>
+        </div>
+    </div>
+</div>
+
+<!-- Navigation Tabs chuyển đổi giữa Kho máy vật lý & Danh sách Mẫu thiết bị -->
+<ul class="nav nav-pills mb-3 gap-2" id="equipmentTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-semibold px-4" id="tab-assets-btn" data-bs-toggle="pill" data-bs-target="#pane-assets" type="button" role="tab">
+            <i class="bi bi-upc-scan me-1"></i>1. Kho Máy Vật Lý theo Mã Tài Sản &amp; Serial (<%= assetList.length %>)
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold px-4" id="tab-products-btn" data-bs-toggle="pill" data-bs-target="#pane-products" type="button" role="tab">
+            <i class="bi bi-camera-fill me-1"></i>2. Danh sách Mẫu Thiết Bị &amp; Bảng Giá (<%= productList.length %>)
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- KHU VỰC 1: KHO MÁY VẬT LÝ (ASSETS) -->
+    <div class="tab-pane fade show active" id="pane-assets" role="tabpanel">
+        <div class="card-admin overflow-hidden mb-4">
+            <div class="p-3 px-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3 bg-light">
+                <div>
+                    <h5 class="fw-bold mb-0"><i class="bi bi-hdd-rack-fill text-primary me-2"></i>Danh sách từng chiếc máy vật lý trong kho</h5>
+                    <small class="text-muted">Mỗi thiết bị được định danh duy nhất bằng Mã tài sản (Asset Code) và Số Serial để kiểm soát lịch sử giao – nhận</small>
+                </div>
+                <div class="d-flex gap-2">
+                    <input type="text" id="searchAssetInput" class="form-control form-control-sm" style="min-width: 240px;" placeholder="Tìm mã máy, số Serial, tên dòng máy...">
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="assetsTable">
+                    <thead>
+                        <tr>
+                            <th>Mã tài sản</th>
+                            <th>Số Serial</th>
+                            <th>Dòng thiết bị &amp; Danh mục</th>
+                            <th>Trạng thái hiện tại</th>
+                            <th>Cập nhật nhanh Tình trạng &amp; Ghi chú ngoại hình</th>
+                            <th class="text-end">Hồ sơ máy</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (assetList.length === 0) { %>
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">Chưa có thiết bị vật lý nào trong kho.</td>
+                        </tr>
+                        <% } %>
+                        <% assetList.forEach(a => { %>
+                        <tr class="asset-row">
+                            <td>
+                                <span class="badge bg-dark fs-6 code-badge"><%= a.asset_code %></span>
+                            </td>
+                            <td>
+                                <span class="fw-semibold text-primary code-badge"><%= a.serial_number || '—' %></span>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark"><%= a.product_name || a.name %></div>
+                                <div class="small text-muted">
+                                    <span class="badge bg-light text-secondary border"><%= a.category_name || 'Thiết bị' %></span>
+                                    <% if (a.brand_name) { %>
+                                        <span class="badge bg-light text-dark border"><%= a.brand_name %></span>
+                                    <% } %>
+                                    <% if (a.daily_rate) { %>
+                                        <span class="ms-1">Giá thuê: <strong><%= formatCurrency(a.daily_rate) %>/ngày</strong></span>
+                                    <% } %>
+                                </div>
+                            </td>
+                            <td>
+                                <%- assetStatusBadge(a.status) %>
+                            </td>
+                            <td style="min-width: 340px;">
+                                <form action="/admin/assets/<%= a.id %>/update" method="POST" class="d-flex flex-wrap flex-md-nowrap gap-1 align-items-center">
+                                    <select name="status" class="form-select form-select-sm fw-semibold" style="max-width: 155px;">
+                                        <option value="ACTIVE" <%= a.status === 'ACTIVE' ? 'selected' : '' %>>ACTIVE (Sẵn sàng)</option>
+                                        <option value="OUT" <%= a.status === 'OUT' ? 'selected' : '' %>>OUT (Đang thuê)</option>
+                                        <option value="MAINTENANCE" <%= a.status === 'MAINTENANCE' ? 'selected' : '' %>>MAINTENANCE (Bảo trì)</option>
+                                        <option value="RETIRED" <%= a.status === 'RETIRED' ? 'selected' : '' %>>RETIRED (Ngưng)</option>
+                                    </select>
+                                    <input type="text" name="condition_note" class="form-control form-control-sm" value="<%= a.condition_note || '' %>" placeholder="Ghi chú tình trạng máy...">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary flex-shrink-0" title="Lưu cập nhật">
+                                        <i class="bi bi-check-lg"></i> Lưu
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="text-end">
+                                <a href="/admin/assets/<%= a.id %>/history" class="btn btn-sm btn-outline-dark fw-semibold">
+                                    <i class="bi bi-clock-history me-1"></i>Xem lịch sử máy
+                                </a>
+                            </td>
+                        </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- KHU VỰC 2: DANH SÁCH MẪU THIẾT BỊ & BẢNG GIÁ (PRODUCTS) -->
+    <div class="tab-pane fade" id="pane-products" role="tabpanel">
+        <div class="card-admin overflow-hidden">
+            <div class="p-3 px-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2 bg-light">
+                <div>
+                    <h5 class="fw-bold mb-0"><i class="bi bi-tags-fill text-primary me-2"></i>Danh mục Mẫu Thiết bị, Đơn giá thuê &amp; Tiền cọc</h5>
+                    <small class="text-muted">Cấu hình giá thuê theo ngày, mức tiền cọc chuẩn và danh sách phụ kiện đi kèm</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#modalAddProduct">
+                    <i class="bi bi-plus-lg me-1"></i>Thêm mẫu thiết bị
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">Ảnh</th>
+                            <th>Tên mẫu thiết bị</th>
+                            <th>Danh mục / Hãng</th>
+                            <th>Giá thuê / ngày</th>
+                            <th>Tiền cọc chuẩn</th>
+                            <th>Phụ kiện tiêu chuẩn đi kèm</th>
+                            <th class="text-center">Số máy kho</th>
+                            <th class="text-end">Chỉnh sửa</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% productList.forEach(p => { %>
+                        <tr>
+                            <td>
+                                <img src="<%= p.image_url || '/images/products/sony-a7iv.jpg' %>" alt="<%= p.name %>" class="rounded-3 border bg-light p-1" style="width: 56px; height: 56px; object-fit: contain;">
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark"><%= p.name %></div>
+                                <div class="small text-muted code-badge">Slug: <%= p.slug %></div>
+                            </td>
+                            <td>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><%= p.category_name %></span>
+                                <span class="badge bg-dark-subtle text-dark border ms-1"><%= p.brand_name %></span>
+                            </td>
+                            <td class="fw-bold text-success"><%= formatCurrency(p.daily_rate) %></td>
+                            <td class="fw-bold text-primary"><%= formatCurrency(p.deposit_amount) %></td>
+                            <td class="small text-muted" style="max-width: 280px;">
+                                <%= p.standard_accessories || 'Đầy đủ pin, sạc, nắp đậy, túi chống sốc' %>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-success"><%= p.available_assets !== undefined ? p.available_assets : '—' %> sẵn sàng</span>
+                                <div class="small text-muted">Tổng: <%= p.total_assets !== undefined ? p.total_assets : '—' %> máy</div>
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditProduct<%= p.id %>">
+                                    <i class="bi bi-pencil-square me-1"></i>Sửa giá/TT
+                                </button>
+                            </td>
+                        </tr>
+
+                        <!-- Modal Sửa Mẫu Thiết Bị -->
+                        <div class="modal fade" id="modalEditProduct<%= p.id %>" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-lg">
+                                <form action="/admin/products/<%= p.id %>/update" method="POST" class="modal-content">
+                                    <div class="modal-header bg-light">
+                                        <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square text-primary me-2"></i>Cập nhật Mẫu thiết bị: <%= p.name %></h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="row g-3">
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-semibold">Tên mẫu thiết bị <span class="text-danger">*</span></label>
+                                                <input type="text" name="name" class="form-control" value="<%= p.name %>" required>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label fw-semibold">Danh mục</label>
+                                                <select name="category_id" class="form-select">
+                                                    <% categoryList.forEach(c => { %>
+                                                        <option value="<%= c.id %>" <%= Number(p.category_id) === Number(c.id) ? 'selected' : '' %>><%= c.name %></option>
+                                                    <% }) %>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label fw-semibold">Hãng sản xuất</label>
+                                                <select name="brand_id" class="form-select">
+                                                    <% brandList.forEach(b => { %>
+                                                        <option value="<%= b.id %>" <%= Number(p.brand_id) === Number(b.id) ? 'selected' : '' %>><%= b.name %></option>
+                                                    <% }) %>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label fw-semibold">Đơn giá thuê / ngày (VNĐ) <span class="text-danger">*</span></label>
+                                                <input type="number" name="daily_rate" class="form-control fw-bold text-success" value="<%= p.daily_rate %>" min="0" step="10000" required>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label fw-semibold">Tiền đặt cọc chuẩn (VNĐ) <span class="text-danger">*</span></label>
+                                                <input type="number" name="deposit_amount" class="form-control fw-bold text-primary" value="<%= p.deposit_amount %>" min="0" step="100000" required>
+                                            </div>
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-semibold">Phụ kiện tiêu chuẩn đi kèm (dùng làm căn cứ kiểm tra lúc giao/trả)</label>
+                                                <input type="text" name="standard_accessories" class="form-control" value="<%= p.standard_accessories || '' %>">
+                                            </div>
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-semibold">Đường dẫn ảnh minh họa</label>
+                                                <input type="text" name="image_url" class="form-control" value="<%= p.image_url || '/images/products/sony-a7iv.jpg' %>">
+                                            </div>
+                                            <div class="col-md-12">
+                                                <label class="form-label fw-semibold">Mô tả thông số kỹ thuật</label>
+                                                <textarea name="description" class="form-control" rows="2"><%= p.description || '' %></textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                                        <button type="submit" class="btn btn-primary fw-semibold"><i class="bi bi-save me-1"></i>Lưu thay đổi</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: THÊM MÁY VẬT LÝ MỚI (POST /admin/assets/create) -->
+<div class="modal fade" id="modalAddAsset" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form action="/admin/assets/create" method="POST" class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-upc-scan me-2"></i>Nhập Kho Máy Vật Lý Mới (Theo Serial)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Thuộc Dòng thiết bị <span class="text-danger">*</span></label>
+                    <select name="product_id" class="form-select" required>
+                        <option value="">-- Chọn mẫu thiết bị --</option>
+                        <% productList.forEach(p => { %>
+                            <option value="<%= p.id %>"><%= p.name %> (Thuê: <%= formatCurrency(p.daily_rate) %>/ngày)</option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Mã tài sản (Asset Code) <span class="text-danger">*</span></label>
+                        <input type="text" name="asset_code" class="form-control code-badge" placeholder="VD: CAM-A74-04" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Số Serial máy (S/N) <span class="text-danger">*</span></label>
+                        <input type="text" name="serial_number" class="form-control code-badge" placeholder="VD: SN3049888" required>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Trạng thái ban đầu</label>
+                    <select name="status" class="form-select">
+                        <option value="ACTIVE" selected>ACTIVE — Sẵn sàng cho thuê ngay</option>
+                        <option value="MAINTENANCE">MAINTENANCE — Đang kiểm tra / bảo dưỡng</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label fw-semibold">Ghi chú tình trạng ngoại hình / cảm biến / kính</label>
+                    <textarea name="condition_note" class="form-control" rows="2" placeholder="VD: Mới 99%, sensor sạch, đầy đủ 2 pin + sạc zin"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary fw-semibold"><i class="bi bi-plus-circle me-1"></i>Thêm vào kho máy</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: THÊM MẪU THIẾT BỊ MỚI (POST /admin/products/create) -->
+<div class="modal fade" id="modalAddProduct" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form action="/admin/products/create" method="POST" class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-box-seam me-2"></i>Thêm Mẫu Thiết Bị Nhiếp Ảnh Mới</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Tên mẫu thiết bị <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" placeholder="VD: Sony Alpha A7S Mark III (Body)" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Danh mục thiết bị <span class="text-danger">*</span></label>
+                        <select name="category_id" class="form-select" required>
+                            <% categoryList.forEach(c => { %>
+                                <option value="<%= c.id %>"><%= c.name %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Thương hiệu (Hãng) <span class="text-danger">*</span></label>
+                        <select name="brand_id" class="form-select" required>
+                            <% brandList.forEach(b => { %>
+                                <option value="<%= b.id %>"><%= b.name %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Đơn giá thuê / ngày (VNĐ) <span class="text-danger">*</span></label>
+                        <input type="number" name="daily_rate" class="form-control" placeholder="VD: 550000" min="0" step="10000" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Tiền đặt cọc chuẩn (VNĐ) <span class="text-danger">*</span></label>
+                        <input type="number" name="deposit_amount" class="form-control" placeholder="VD: 8000000" min="0" step="100000" required>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Phụ kiện tiêu chuẩn đi kèm</label>
+                        <input type="text" name="standard_accessories" class="form-control" value="1 Thân máy/Ống kính, 2 Pin zin, 1 Sạc, 1 Nắp đậy, 1 Túi chống sốc">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Hình ảnh minh họa</label>
+                        <select name="image_url" class="form-select">
+                            <option value="/images/products/sony-a7iv.jpg">Máy ảnh Sony Alpha A7 IV (JPG)</option>
+                            <option value="/images/products/canon-r6ii.jpg">Máy ảnh Canon EOS R6 II (JPG)</option>
+                            <option value="/images/products/fujifilm-xt5.jpg">Máy ảnh Fujifilm X-T5 (JPG)</option>
+                            <option value="/images/products/2470sony.PNG">Ống kính Sony FE 24-70mm GM II (PNG)</option>
+                            <option value="/images/products/rf24-70.PNG">Ống kính Canon RF 24-70mm L (PNG)</option>
+                            <option value="/images/products/sony-70-200-gm2.jpg">Ống kính Tele 70-200mm GM II (JPG)</option>
+                            <option value="/images/products/dji-rs3-pro.jpg">Gimbal chống rung DJI RS 3 Pro (JPG)</option>
+                            <option value="/images/products/godox-v860iii.jpg">Đèn Flash Godox V860III (JPG)</option>
+                            <option value="/images/products/benro-mach3.jpg">Chân máy Tripod Benro Mach3 (JPG)</option>
+                            <option value="/images/products/dji-mic-2.jpg">Micro thu âm DJI Mic 2 (JPG)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Khởi tạo nhanh mã máy đầu tiên (Tùy chọn)</label>
+                        <input type="text" name="initial_asset_code" class="form-control" placeholder="VD: CAM-A7S3-01 (Để trống nếu thêm sau)">
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Mô tả chi tiết thiết bị</label>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Thông số nổi bật phục vụ khách hàng tham khảo..."></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-dark fw-semibold"><i class="bi bi-check2-circle me-1"></i>Tạo mẫu thiết bị</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: THÊM DANH MỤC & THÊM HÃNG (POST /admin/categories/create & POST /admin/brands/create) -->
+<div class="modal fade" id="modalAddCategoryBrand" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold"><i class="bi bi-tags-fill text-primary me-2"></i>Quản lý Danh mục Thiết bị &amp; Thương hiệu</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-4">
+                    <!-- Form thêm danh mục -->
+                    <div class="col-md-6 border-end">
+                        <h6 class="fw-bold text-primary mb-3">1. Thêm Danh mục thiết bị mới</h6>
+                        <form action="/admin/categories/create" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Tên danh mục <span class="text-danger">*</span></label>
+                                <input type="text" name="name" class="form-control" placeholder="VD: Flycam & Drone" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Mô tả ngắn</label>
+                                <input type="text" name="description" class="form-control" placeholder="Thiết bị quay phim trên không">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm fw-semibold w-100">
+                                <i class="bi bi-plus-circle me-1"></i>Lưu Danh mục mới
+                            </button>
+                        </form>
+                        <hr>
+                        <div class="small text-muted fw-semibold mb-2">Danh mục hiện có (<%= categoryList.length %>):</div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <% categoryList.forEach(c => { %>
+                                <span class="badge bg-light text-dark border"><%= c.name %></span>
+                            <% }) %>
+                        </div>
+                    </div>
+
+                    <!-- Form thêm hãng -->
+                    <div class="col-md-6">
+                        <h6 class="fw-bold text-dark mb-3">2. Thêm Hãng / Thương hiệu mới</h6>
+                        <form action="/admin/brands/create" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Tên thương hiệu <span class="text-danger">*</span></label>
+                                <input type="text" name="name" class="form-control" placeholder="VD: Sigma / Tamron / Nikon" required>
+                            </div>
+                            <button type="submit" class="btn btn-dark btn-sm fw-semibold w-100">
+                                <i class="bi bi-plus-circle me-1"></i>Lưu Thương hiệu mới
+                            </button>
+                        </form>
+                        <hr>
+                        <div class="small text-muted fw-semibold mb-2">Thương hiệu hiện có (<%= brandList.length %>):</div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <% brandList.forEach(b => { %>
+                                <span class="badge bg-secondary-subtle text-dark border"><%= b.name %></span>
+                            <% }) %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Tìm kiếm nhanh máy vật lý trên bảng
+    const searchAssetInput = document.getElementById('searchAssetInput');
+    if (searchAssetInput) {
+        searchAssetInput.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            document.querySelectorAll('#assetsTable tbody tr.asset-row').forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(q) ? '' : 'none';
+            });
+        });
+    }
+</script>
+
+<%- include('../partials/admin-footer') %>

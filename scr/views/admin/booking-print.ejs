@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>In Hợp đồng &amp; Biên bản Bàn giao — <%= booking.booking_code %></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #cbd5e1;
+            font-family: "Times New Roman", Times, serif;
+            color: #000;
+            font-size: 13.5pt;
+            line-height: 1.45;
+        }
+        .a4-sheet {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 20px auto;
+            background: #fff;
+            padding: 16mm 18mm;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        .print-toolbar {
+            font-family: system-ui, -apple-system, sans-serif;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: #0f172a;
+            color: #fff;
+            padding: 10px 24px;
+        }
+        .table-contract th, .table-contract td {
+            border: 1px solid #000 !important;
+            padding: 6px 8px;
+            vertical-align: middle;
+            font-size: 12pt;
+        }
+        .table-contract thead th {
+            background-color: #f1f5f9 !important;
+            font-weight: bold;
+            text-align: center;
+        }
+        .code-mono {
+            font-family: Consolas, Monaco, monospace;
+            font-weight: bold;
+        }
+        @media print {
+            body {
+                background: #fff;
+                margin: 0;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .a4-sheet {
+                width: 100%;
+                min-height: auto;
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body>
+<%
+    const b = typeof booking !== 'undefined' && booking ? booking : {};
+    const allocs = typeof allocations !== 'undefined' && Array.isArray(allocations) ? allocations : [];
+    const insList = typeof inspections !== 'undefined' && Array.isArray(inspections) ? inspections : [];
+    const fin = typeof financialSummary !== 'undefined' && financialSummary ? financialSummary : {};
+
+    const handoverIns = insList.filter(i => i.inspection_type === 'HANDOVER');
+    const returnIns = insList.filter(i => i.inspection_type === 'RETURN');
+%>
+
+<!-- Thanh công cụ In (Ẩn khi in ra giấy) -->
+<div class="print-toolbar no-print d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-file-earmark-richtext fs-5 text-info"></i>
+        <strong>Xem trước Bản in A4: Hợp đồng &amp; Biên bản Bàn giao – Kiểm tra Thiết bị (<%= b.booking_code %>)</strong>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" onclick="window.print()" class="btn btn-primary btn-sm fw-bold px-3">
+            <i class="bi bi-printer-fill me-1"></i>In biên bản (window.print)
+        </button>
+        <a href="/admin/bookings/<%= b.id %>" class="btn btn-outline-light btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Quay lại Phiếu thuê
+        </a>
+    </div>
+</div>
+
+<!-- TRANG GIẤY A4 -->
+<div class="a4-sheet">
+    <!-- Quốc hiệu & Tiêu đề cửa hàng -->
+    <div class="row mb-3 pb-2 border-bottom border-dark border-2">
+        <div class="col-6">
+            <div class="fw-bold text-uppercase" style="font-size: 13pt;">LENSPRO CAMERA &amp; GEAR RENTAL</div>
+            <div style="font-size: 11.5pt;">Đ/c: TP. Vĩnh Long, Tỉnh Vĩnh Long</div>
+            <div style="font-size: 11.5pt;">Hotline kỹ thuật: 0909.123.456 — Mã ĐA: 110124148</div>
+        </div>
+        <div class="col-6 text-center">
+            <div class="fw-bold text-uppercase" style="font-size: 12pt;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+            <div class="fw-bold" style="font-size: 12pt; text-decoration: underline;">Độc lập – Tự do – Hạnh phúc</div>
+            <div class="fst-italic mt-1" style="font-size: 11pt;">Ngày in: <%= formatDateTime(new Date()) %></div>
+        </div>
+    </div>
+
+    <div class="text-center my-3">
+        <h3 class="fw-bold text-uppercase mb-1" style="font-size: 16pt;">
+            HỢP ĐỒNG CHO THUÊ &amp; BIÊN BẢN BÀN GIAO – KIỂM TRA THIẾT BỊ NHIẾP ẢNH
+        </h3>
+        <div class="fw-bold" style="font-size: 13pt;">
+            Mã hợp đồng / Phiếu thuê: <span class="code-mono"><%= b.booking_code %></span>
+            — Trạng thái: <span class="code-mono"><%= b.status %></span>
+        </div>
+    </div>
+
+    <!-- I. THÔNG TIN CÁC BÊN -->
+    <div class="mb-3">
+        <div class="fw-bold text-uppercase mb-1">I. THÔNG TIN BÊN CHO THUÊ (BÊN A) &amp; BÊN THUÊ THIẾT BỊ (BÊN B)</div>
+        <div class="ps-2">
+            <div><strong>1. Bên cho thuê (Bên A):</strong> Cửa hàng Cho thuê Thiết bị Máy ảnh &amp; Phụ kiện <strong>LensPro Studio</strong> — Đại diện: <strong>Phạm Phan Phong Phú</strong></div>
+            <div class="mt-1"><strong>2. Bên thuê thiết bị (Bên B - Khách hàng):</strong></div>
+            <div class="row ms-1">
+                <div class="col-7">Họ và tên khách hàng: <strong><%= b.customer_name || b.full_name %></strong></div>
+                <div class="col-5">Số điện thoại: <strong><%= b.customer_phone || b.phone %></strong></div>
+                <div class="col-7">Số CCCD / CMND (Đã đối chiếu bản gốc): <strong class="code-mono"><%= b.customer_id_card || b.id_card || '........................' %></strong></div>
+                <div class="col-5">Email: <%= b.customer_email || b.email || '........................' %></div>
+                <div class="col-12">Địa chỉ thường trú / liên hệ: <strong><%= b.customer_address || b.address || '........................................................................' %></strong></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- II. THỜI HẠN THUÊ & DANH MỤC MÁY VẬT LÝ BÀN GIAO -->
+    <div class="mb-3">
+        <div class="fw-bold text-uppercase mb-1">II. THỜI GIAN THUÊ &amp; DANH SÁCH MÁY VẬT LÝ PHÂN BỔ (THEO MÃ MÁY &amp; SERIAL)</div>
+        <div class="mb-2 ps-2">
+            • Thời điểm nhận máy: <strong><%= formatDateTime(b.start_at) %></strong>
+            &nbsp;&nbsp;|&nbsp;&nbsp;
+            • Thời điểm hẹn trả máy: <strong><%= formatDateTime(b.end_at) %></strong>
+            &nbsp;&nbsp;(Tổng thời gian: <strong><%= b.rental_days || 1 %> ngày</strong>)
+        </div>
+
+        <table class="table table-contract mb-2">
+            <thead>
+                <tr>
+                    <th style="width: 40px;">STT</th>
+                    <th>Tên dòng thiết bị nhiếp ảnh</th>
+                    <th>Mã máy vật lý</th>
+                    <th>Số Serial (S/N)</th>
+                    <th>Phụ kiện tiêu chuẩn bàn giao kèm theo</th>
+                    <th class="text-end">Giá thuê/ngày</th>
+                    <th class="text-end">Tiền cọc chuẩn</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% allocs.forEach((al, idx) => { %>
+                <tr>
+                    <td class="text-center"><%= idx + 1 %></td>
+                    <td class="fw-bold"><%= al.product_name %></td>
+                    <td class="text-center code-mono"><%= al.asset_code %></td>
+                    <td class="text-center code-mono"><%= al.serial_number || '—' %></td>
+                    <td><%= al.standard_accessories || 'Đủ pin, sạc, nắp đậy, dây đeo, túi đựng' %></td>
+                    <td class="text-end"><%= formatCurrency(al.unit_rate) %></td>
+                    <td class="text-end"><%= formatCurrency(al.unit_deposit) %></td>
+                </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- III. BẢNG TỔNG HỢP TIỀN THUÊ, TIỀN CỌC & QUYẾT TOÁN -->
+    <div class="mb-3">
+        <div class="fw-bold text-uppercase mb-1">III. GIÁ TRỊ HỢP ĐỒNG, TIỀN ĐẶT CỌC &amp; ĐỐI SOÁT QUYẾT TOÁN</div>
+        <table class="table table-contract mb-2">
+            <tbody>
+                <tr>
+                    <td style="width: 65%;"><strong>1. Tổng phí thuê thiết bị (<%= b.rental_days || 1 %> ngày):</strong></td>
+                    <td class="text-end fw-bold"><%= formatCurrency(b.total_rental_fee) %></td>
+                </tr>
+                <tr>
+                    <td><strong>2. Tổng tiền đặt cọc bảo đảm thiết bị (Hoàn trả khi trả máy đạt chuẩn):</strong></td>
+                    <td class="text-end fw-bold"><%= formatCurrency(b.total_deposit_fee) %></td>
+                </tr>
+                <tr>
+                    <td><strong>3. Phụ phí phát sinh khi trả máy (Phí trả trễ: <%= formatCurrency(b.total_late_fee || 0) %> + Đền bù hư hỏng: <%= formatCurrency(b.total_damage_fee || 0) %>):</strong></td>
+                    <td class="text-end fw-bold"><%= formatCurrency(Number(b.total_late_fee || 0) + Number(b.total_damage_fee || 0)) %></td>
+                </tr>
+                <tr>
+                    <td><strong>4. Số tiền cọc đã thu: <%= formatCurrency(fin.collectedDeposit || 0) %> &nbsp;|&nbsp; Số tiền cọc hoàn trả lại khách:</strong></td>
+                    <td class="text-end fw-bold"><%= formatCurrency(fin.remainingDepositToRefund !== undefined ? fin.remainingDepositToRefund : b.total_deposit_fee) %></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- IV. BIÊN BẢN KIỂM TRA TÌNH TRẠNG LÚC GIAO & LÚC TRẢ -->
+    <div class="mb-3">
+        <div class="fw-bold text-uppercase mb-1">IV. BIÊN BẢN ĐỐI CHIẾU TÌNH TRẠNG KỸ THUẬT THIẾT BỊ (LÚC GIAO &amp; LÚC TRẢ)</div>
+        <div class="row g-2">
+            <div class="col-6">
+                <div class="border border-dark p-2 h-100" style="font-size: 11.5pt;">
+                    <div class="fw-bold text-uppercase border-bottom border-dark pb-1 mb-1">1. Kiểm tra lúc Bàn giao máy (HANDOVER)</div>
+                    <div>[x] Ngoại hình thân máy / ống kính nguyên vẹn, đúng Serial</div>
+                    <div>[x] Cảm biến (Sensor) &amp; thấu kính sạch, không trầy mốc</div>
+                    <div>[x] Đủ Pin zin, Sạc, Nắp đậy, Hood, Thẻ nhớ, Túi chống sốc</div>
+                    <div class="mt-1"><strong>Ghi chú lúc giao:</strong>
+                        <%= handoverIns.length > 0 ? handoverIns[0].condition_notes : 'Thiết bị hoạt động hoàn hảo, khách hàng đã kiểm tra thực tế tại quầy.' %>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="border border-dark p-2 h-100" style="font-size: 11.5pt;">
+                    <div class="fw-bold text-uppercase border-bottom border-dark pb-1 mb-1">2. Kiểm tra lúc Nhận trả máy (RETURN)</div>
+                    <div>[<%= returnIns.length > 0 ? 'x' : ' ' %>] Đã kiểm tra ngoại hình thân máy &amp; hoạt động màn trập</div>
+                    <div>[<%= returnIns.length > 0 ? 'x' : ' ' %>] Đã kiểm tra thấu kính &amp; cảm biến (Sensor)</div>
+                    <div>[<%= returnIns.length > 0 ? 'x' : ' ' %>] Đã kiểm đếm đầy đủ phụ kiện đi kèm lúc giao</div>
+                    <div class="mt-1"><strong>Ghi chú lúc trả:</strong>
+                        <%= returnIns.length > 0 ? returnIns[0].condition_notes : '....................................................................................................' %>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- V. CAM KẾT CHUNG & CHỮ KÝ HAI BÊN -->
+    <div class="mb-3" style="font-size: 11.5pt;">
+        <strong>Điều khoản cam kết:</strong> Bên B xác nhận đã kiểm tra kỹ tình trạng hoạt động, cảm biến (sensor), thấu kính và nhận đủ phụ kiện tiêu chuẩn theo đúng Mã máy và Số Serial nêu trên. Bên B cam kết bảo quản thiết bị cẩn thận, không tự ý tháo mở và hoàn trả đúng thời hạn. Nếu trả trễ quá 30 phút hoặc làm hư hỏng, mất phụ kiện sẽ chịu trách nhiệm bồi thường theo quy định của cửa hàng.
+    </div>
+
+    <div class="row text-center mt-4 pt-2">
+        <div class="col-6">
+            <div class="fw-bold text-uppercase">ĐẠI DIỆN CỬA HÀNG (BÊN A)</div>
+            <div class="fst-italic small">(Ký, ghi rõ họ tên)</div>
+            <div style="height: 75px;"></div>
+            <div class="fw-bold"><%= (typeof user !== 'undefined' && user) ? user.full_name : 'Phạm Phan Phong Phú' %></div>
+        </div>
+        <div class="col-6">
+            <div class="fw-bold text-uppercase">KHÁCH HÀNG THUÊ MÁY (BÊN B)</div>
+            <div class="fst-italic small">(Ký xác nhận đã kiểm tra &amp; nhận/trả máy)</div>
+            <div style="height: 75px;"></div>
+            <div class="fw-bold"><%= b.customer_name || b.full_name %></div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,342 @@
+<%- include('../partials/client-header') %>
+
+<%
+  const p = (typeof product !== 'undefined' && product) ? product : {};
+  const safeAssets = (typeof assets !== 'undefined' && Array.isArray(assets)) ? assets : [];
+  const safeRelated = (typeof relatedProducts !== 'undefined' && Array.isArray(relatedProducts)) ? relatedProducts : [];
+
+  const curStart = (typeof start_at !== 'undefined' && start_at)
+    ? start_at
+    : (typeof cartDates !== 'undefined' && cartDates && cartDates.start_at ? cartDates.start_at : '');
+  const curEnd = (typeof end_at !== 'undefined' && end_at)
+    ? end_at
+    : (typeof cartDates !== 'undefined' && cartDates && cartDates.end_at ? cartDates.end_at : '');
+  const days = (typeof rentalDays !== 'undefined' && Number(rentalDays) > 0) ? Number(rentalDays) : 1;
+
+  const fmtMoney = (typeof formatCurrency === 'function')
+    ? formatCurrency
+    : (n) => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+
+  const accessoriesList = String(p.standard_accessories || 'Thân máy / Thiết bị chính, Pin zin chính hãng, Bộ sạc tiêu chuẩn, Nắp đậy bảo vệ (Cap), Dây đeo / Túi chống sốc')
+    .split(/[,;]+/)
+    .map(item => item.trim())
+    .filter(Boolean);
+
+  const activeAssetsCount = safeAssets.filter(a => a.status === 'ACTIVE').length;
+  const availCount = (typeof p.available_count !== 'undefined')
+    ? Number(p.available_count)
+    : (safeAssets.length > 0 ? activeAssetsCount : Number(p.stock_count || 1));
+%>
+
+<!-- Breadcrumb -->
+<section class="bg-white border-bottom py-3">
+  <div class="container">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-secondary">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="/catalog" class="text-decoration-none text-secondary">Thiết bị cho thuê</a></li>
+        <% if (p.category_name) { %>
+          <li class="breadcrumb-item"><a href="/catalog?category_id=<%= p.category_id || '' %>" class="text-decoration-none text-secondary"><%= p.category_name %></a></li>
+        <% } %>
+        <li class="breadcrumb-item active fw-semibold text-dark" aria-current="page"><%= p.name || 'Chi tiết thiết bị' %></li>
+      </ol>
+    </nav>
+  </div>
+</section>
+
+<section class="py-4">
+  <div class="container">
+    <div class="row g-4">
+      <!-- CỘT TRÁI: HÌNH ẢNH LỚN & THÔNG TIN MÔ TẢ + CHECKLIST PHỤ KIỆN -->
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+          <div class="position-relative bg-white border-bottom d-flex align-items-center justify-content-center p-4" style="height: 420px; overflow: hidden;">
+            <span class="badge bg-dark bg-opacity-75 text-white position-absolute top-0 start-0 m-3 px-3 py-2 rounded-pill" style="z-index: 2;">
+              <i class="bi bi-award text-warning me-1"></i><%= p.brand_name || 'Chính hãng' %> • <%= p.category_name || 'Nhiếp ảnh' %>
+            </span>
+            <% if (availCount > 0) { %>
+              <span class="badge bg-success position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill shadow" style="z-index: 2;">
+                <i class="bi bi-check-circle-fill me-1"></i>Đang sẵn sàng <%= availCount %> máy
+              </span>
+            <% } else { %>
+              <span class="badge bg-danger position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill shadow" style="z-index: 2;">
+                <i class="bi bi-clock-fill me-1"></i>Tạm hết máy trống
+              </span>
+            <% } %>
+            <img src="<%= p.image_url || '/images/products/sony-a7iv.jpg' %>"
+                 alt="<%= p.name %>"
+                 class="img-fluid"
+                 style="max-width: 100%; max-height: 360px; width: auto; height: auto; object-fit: contain;"
+                 onerror="this.src='/images/products/sony-a7iv.jpg'">
+          </div>
+
+          <div class="card-body p-4">
+            <h4 class="fw-bold mb-2">Mô tả & Đặc điểm kỹ thuật</h4>
+            <p class="text-secondary mb-4" style="line-height: 1.7;">
+              <%= p.description || 'Thiết bị chính hãng được bảo dưỡng định kỳ tại LensPro Rental Vĩnh Long. Cảm biến và hệ thống quang học luôn được vệ sinh sạch sẽ, kiểm tra hoạt động hoàn hảo trước mỗi lượt bàn giao cho khách hàng.' %>
+            </p>
+
+            <!-- DANH SÁCH PHỤ KIỆN TIÊU CHUẨN Đính kèm (Dạng Checklist bàn giao) -->
+            <div class="p-4 rounded-4 border" style="background: #f8fafc;">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                  <h6 class="fw-bold text-dark mb-1">
+                    <i class="bi bi-clipboard2-check-fill text-warning me-2"></i>Checklist Phụ Kiện Tiêu Chuẩn Đi Kèm
+                  </h6>
+                  <small class="text-muted">Khi nhận và trả máy tại cửa hàng, nhân viên sẽ cùng quý khách đồng kiểm các hạng mục sau:</small>
+                </div>
+                <span class="badge bg-warning text-dark">Miễn phí đi kèm</span>
+              </div>
+
+              <div class="row g-2">
+                <% accessoriesList.forEach((acc, idx) => { %>
+                  <div class="col-sm-6">
+                    <div class="d-flex align-items-center gap-2 bg-white p-2 px-3 rounded-3 border">
+                      <i class="bi bi-check-square-fill text-success fs-5"></i>
+                      <span class="small fw-semibold text-dark"><%= acc %></span>
+                    </div>
+                  </div>
+                <% }) %>
+                <div class="col-sm-6">
+                  <div class="d-flex align-items-center gap-2 bg-white p-2 px-3 rounded-3 border">
+                    <i class="bi bi-check-square-fill text-primary fs-5"></i>
+                    <span class="small fw-semibold text-dark">Kiểm tra ngoại hình & hoạt động cơ bản</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BẢNG DANH SÁCH CÁC MÁY VẬT LÝ TRONG KHO (ASSETS) -->
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+          <div class="card-header bg-dark text-white py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h6 class="mb-0 fw-bold"><i class="bi bi-upc-scan text-warning me-2"></i>Danh Sách Máy Vật Lý Trong Kho</h6>
+              <small class="text-secondary">Quản lý định danh từng thiết bị theo Mã tài sản & Số Serial thực tế</small>
+            </div>
+            <span class="badge bg-secondary">Tổng: <%= safeAssets.length %> máy vật lý</span>
+          </div>
+          <div class="card-body p-0">
+            <% if (safeAssets.length === 0) { %>
+              <div class="p-4 text-center text-muted small">
+                Hệ thống đang cập nhật danh sách Serial máy vật lý cho mẫu này.
+              </div>
+            <% } else { %>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light small text-uppercase text-secondary">
+                    <tr>
+                      <th class="ps-4">Mã máy</th>
+                      <th>Số Serial</th>
+                      <th>Tình trạng ngoại hình</th>
+                      <th class="text-end pe-4">Trạng thái hiện tại</th>
+                    </tr>
+                  </thead>
+                  <tbody class="small">
+                    <% safeAssets.forEach(asset => { %>
+                      <tr>
+                        <td class="ps-4 fw-bold text-dark">
+                          <code class="bg-light text-dark px-2 py-1 rounded border fw-bold"><%= asset.asset_code %></code>
+                        </td>
+                        <td>
+                          <span class="font-monospace text-secondary"><i class="bi bi-hash"></i><%= asset.serial_number %></span>
+                        </td>
+                        <td>
+                          <span class="text-dark"><%= asset.condition_note || 'Ngoại hình đẹp 98-99%, hoạt động hoàn hảo' %></span>
+                        </td>
+                        <td class="text-end pe-4">
+                          <% if (asset.status === 'ACTIVE') { %>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill">
+                              <i class="bi bi-check-circle-fill me-1"></i>Sẵn sàng
+                            </span>
+                          <% } else if (asset.status === 'OUT') { %>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-1 rounded-pill">
+                              <i class="bi bi-arrow-up-right-circle-fill me-1"></i>Đang cho thuê
+                            </span>
+                          <% } else if (asset.status === 'MAINTENANCE') { %>
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-1 rounded-pill">
+                              <i class="bi bi-tools me-1"></i>Đang bảo dưỡng
+                            </span>
+                          <% } else { %>
+                            <span class="badge bg-secondary px-3 py-1 rounded-pill"><%= asset.status %></span>
+                          <% } %>
+                        </td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </div>
+        </div>
+      </div>
+
+      <!-- CỘT PHẢI: BẢNG GIÁ, TIỀN CỌC & FORM ĐẶT THUÊ -->
+      <div class="col-lg-5">
+        <div class="card border-0 shadow rounded-4 sticky-lg-top" style="top: 90px; z-index: 10;">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="badge bg-warning text-dark"><%= p.brand_name || 'Chính hãng' %></span>
+              <span class="badge bg-light text-secondary border"><%= p.category_name || 'Thiết bị' %></span>
+              <% if (p.code || p.model_code) { %>
+                <span class="badge bg-light text-dark border">Mã: <%= p.code || p.model_code %></span>
+              <% } %>
+            </div>
+
+            <h3 class="fw-bolder text-dark mb-3"><%= p.name %></h3>
+
+            <!-- Khung giá thuê & tiền cọc -->
+            <div class="p-3 rounded-4 mb-4" style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fcd34d;">
+              <div class="row align-items-center g-2">
+                <div class="col-6 border-end border-warning border-opacity-50">
+                  <div class="small text-secondary fw-semibold">GIÁ THUÊ THEO NGÀY (24H)</div>
+                  <div class="fs-3 fw-bolder text-danger"><%= fmtMoney(p.daily_rate) %></div>
+                  <div class="text-muted" style="font-size: 0.75rem;">Tính tròn theo chu kỳ 24 giờ</div>
+                </div>
+                <div class="col-6 ps-3">
+                  <div class="small text-secondary fw-semibold">TIỀN CỌC BẢO ĐẢM / MÁY</div>
+                  <div class="fs-4 fw-bold text-dark"><%= fmtMoney(p.deposit_amount) %></div>
+                  <div class="text-success fw-semibold" style="font-size: 0.75rem;">
+                    <i class="bi bi-arrow-repeat me-1"></i>Hoàn lại 100% khi trả máy
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Form thêm vào giỏ thuê -->
+            <form action="/cart/add" method="POST" id="detailBookingForm">
+              <input type="hidden" name="product_id" value="<%= p.id %>">
+
+              <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">
+                    <i class="bi bi-calendar-event text-success me-1"></i>Thời gian nhận máy
+                  </label>
+                  <input type="datetime-local" name="start_at" id="detailStartAt" value="<%= curStart %>" class="form-control" required onchange="recalcDetailEstimate()">
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label small fw-bold text-secondary mb-1">
+                    <i class="bi bi-calendar-check text-danger me-1"></i>Thời gian trả máy
+                  </label>
+                  <input type="datetime-local" name="end_at" id="detailEndAt" value="<%= curEnd %>" class="form-control" required onchange="recalcDetailEstimate()">
+                </div>
+              </div>
+
+              <div class="row g-3 align-items-end mb-4">
+                <div class="col-sm-5">
+                  <label class="form-label small fw-bold text-secondary mb-1">Số lượng thuê</label>
+                  <input type="number" name="quantity" id="detailQty" value="1" min="1" max="<%= Math.max(availCount, 1) %>" class="form-control fw-bold" onchange="recalcDetailEstimate()">
+                </div>
+                <div class="col-sm-7">
+                  <div class="p-2 px-3 rounded-3 bg-light border small d-flex justify-content-between align-items-center">
+                    <span class="text-muted">Số máy sẵn sàng:</span>
+                    <strong class="<%= availCount > 0 ? 'text-success' : 'text-danger' %>"><%= availCount %> máy</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tóm tắt tạm tính trực tiếp -->
+              <div class="bg-light rounded-4 p-3 border mb-4 small">
+                <div class="d-flex justify-content-between mb-2">
+                  <span class="text-secondary">Số ngày thuê dự kiến (24h/ngày):</span>
+                  <strong id="estDaysText" class="text-dark"><%= days %> ngày</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                  <span class="text-secondary">Tạm tính phí thuê dịch vụ:</span>
+                  <strong id="estRentalText" class="text-primary"><%= fmtMoney(Number(p.daily_rate || 0) * days) %></strong>
+                </div>
+                <div class="d-flex justify-content-between pt-2 border-top">
+                  <span class="text-secondary">Tiền cọc bảo đảm (Hoàn lại):</span>
+                  <strong id="estDepositText" class="text-dark"><%= fmtMoney(p.deposit_amount) %></strong>
+                </div>
+              </div>
+
+              <% if (availCount > 0) { %>
+                <button type="submit" class="btn btn-amber btn-lg w-100 py-3 rounded-3 fw-bold shadow-sm mb-3">
+                  <i class="bi bi-bag-plus-fill me-2"></i>Thêm Vào Giỏ Thuê Thiết Bị
+                </button>
+              <% } else { %>
+                <button type="button" class="btn btn-secondary btn-lg w-100 py-3 rounded-3 fw-bold mb-3" disabled>
+                  <i class="bi bi-exclamation-octagon me-2"></i>Hết Máy Trống Trong Khoảng Giờ Này
+                </button>
+              <% } %>
+            </form>
+
+            <!-- Lưu ý nghiệp vụ -->
+            <div class="border-top pt-3 small text-muted d-flex flex-column gap-2">
+              <div class="d-flex gap-2">
+                <i class="bi bi-person-vcard-fill text-warning fs-6"></i>
+                <span><strong>Thủ tục nhận máy:</strong> Mang theo CCCD gắn chip bản gốc (hoặc VNeID định danh mức 2) và hoàn tất tiền cọc bảo đảm.</span>
+              </div>
+              <div class="d-flex gap-2">
+                <i class="bi bi-clock-history text-info fs-6"></i>
+                <span><strong>Ân hạn trả máy:</strong> Miễn phí 30 phút trễ đầu tiên để khách hàng di chuyển.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DANH SÁCH THIẾT BỊ GỢI Ý CÙNG DANH MỤC -->
+    <% if (safeRelated.length > 0) { %>
+      <div class="mt-5 pt-3 border-top">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <div>
+            <span class="section-badge mb-1">Gợi ý phối hợp</span>
+            <h4 class="fw-bolder mb-0">Thiết Bị Cùng Danh Mục</h4>
+          </div>
+          <a href="/catalog?category_id=<%= p.category_id || '' %>" class="btn btn-outline-dark btn-sm rounded-3">Xem thêm</a>
+        </div>
+
+        <div class="row g-4">
+          <% safeRelated.forEach(rp => { %>
+            <div class="col-md-6 col-lg-3">
+              <div class="card h-100 card-equipment d-flex flex-column">
+                <div class="equipment-img-wrap" style="height: 175px;">
+                  <span class="badge bg-dark bg-opacity-75 text-white badge-brand"><%= rp.brand_name || 'Chính hãng' %></span>
+                  <a href="/equipment/<%= rp.slug %>" class="w-100 h-100 d-block">
+                    <img src="<%= rp.image_url || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80' %>" alt="<%= rp.name %>" onerror="this.src='https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80'">
+                  </a>
+                </div>
+                <div class="card-body d-flex flex-column p-3">
+                  <h6 class="fw-bold mb-1">
+                    <a href="/equipment/<%= rp.slug %>" class="text-dark text-decoration-none"><%= rp.name %></a>
+                  </h6>
+                  <div class="price-tag mb-2" style="font-size: 0.95rem;"><%= fmtMoney(rp.daily_rate) %> <small class="text-muted fw-normal">/ngày</small></div>
+                  <div class="small text-muted mb-3">Cọc: <strong><%= fmtMoney(rp.deposit_amount) %></strong></div>
+                  <a href="/equipment/<%= rp.slug %>" class="btn btn-outline-dark btn-sm w-100 mt-auto rounded-3">Xem chi tiết</a>
+                </div>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    <% } %>
+  </div>
+</section>
+
+<script>
+  function recalcDetailEstimate() {
+    const dailyRate = Number(<%= Number(p.daily_rate || 0) %>);
+    const depositRate = Number(<%= Number(p.deposit_amount || 0) %>);
+    const startVal = document.getElementById('detailStartAt').value;
+    const endVal = document.getElementById('detailEndAt').value;
+    const qty = Math.max(1, Number(document.getElementById('detailQty').value || 1));
+
+    let calcDays = <%= days %>;
+    if (startVal && endVal) {
+      const diffMs = new Date(endVal) - new Date(startVal);
+      if (diffMs > 0) {
+        calcDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+      }
+    }
+    const fmt = (n) => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+    document.getElementById('estDaysText').textContent = calcDays + ' ngày';
+    document.getElementById('estRentalText').textContent = fmt(dailyRate * calcDays * qty);
+    document.getElementById('estDepositText').textContent = fmt(depositRate * qty);
+  }
+</script>
+
+<%- include('../partials/client-footer') %>

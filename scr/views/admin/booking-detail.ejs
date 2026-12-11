@@ -1,0 +1,722 @@
+<%- include('../partials/admin-header') %>
+<%
+    const b = typeof booking !== 'undefined' && booking ? booking : {};
+    const allocs = typeof allocations !== 'undefined' && Array.isArray(allocations) ? allocations : [];
+    const items = typeof bookingItems !== 'undefined' && Array.isArray(bookingItems) ? bookingItems : [];
+    const insList = typeof inspections !== 'undefined' && Array.isArray(inspections) ? inspections : [];
+    const payList = typeof payments !== 'undefined' && Array.isArray(payments) ? payments : [];
+    const fin = typeof financialSummary !== 'undefined' && financialSummary ? financialSummary : {};
+
+    const rentalDays = typeof calcRentalDays === 'function' ? calcRentalDays(b.start_at, b.end_at) : 1;
+    const autoLateFee = typeof suggestedLateFee !== 'undefined' ? Number(suggestedLateFee || 0) : Number(b.total_late_fee || 0);
+    const lateHours = typeof overdueHours !== 'undefined' ? Number(overdueHours || 0) : 0;
+
+    // Tính toán dự phòng nếu financialSummary không truyền đủ trường
+    const collectedRental = fin.paidRental !== undefined
+        ? Number(fin.paidRental)
+        : (fin.collectedRental !== undefined ? Number(fin.collectedRental) : payList.filter(p => p.payment_type === 'RENTAL_PAYMENT').reduce((s, p) => s + Number(p.amount || 0), 0));
+    const collectedDeposit = fin.collectedDeposit !== undefined
+        ? Number(fin.collectedDeposit)
+        : payList.filter(p => p.payment_type === 'DEPOSIT_COLLECT').reduce((s, p) => s + Number(p.amount || 0), 0);
+    const refundedDeposit = fin.refundedDeposit !== undefined
+        ? Number(fin.refundedDeposit)
+        : payList.filter(p => p.payment_type === 'DEPOSIT_REFUND').reduce((s, p) => s + Number(p.amount || 0), 0);
+    const totalExtraFees = fin.totalExtraFees !== undefined
+        ? Number(fin.totalExtraFees)
+        : (Number(b.total_late_fee || 0) + Number(b.total_damage_fee || 0));
+    const remainingDepositToRefund = fin.remainingDepositToRefund !== undefined
+        ? Number(fin.remainingDepositToRefund)
+        : Math.max(0, collectedDeposit - refundedDeposit - totalExtraFees);
+
+    function parseChecklist(raw) {
+        if (!raw) return null;
+        if (typeof raw === 'object') return raw;
+        try {
+            return JSON.parse(raw);
+        } catch (e) {
+            return null;
+        }
+    }
+%>
+
+<!-- HEADER: MÃ PHIẾU, TRẠNG THÁI, NÚT IN BIÊN BẢN, DUYỆT / HỦY ĐƠN -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb small mb-1">
+                <li class="breadcrumb-item"><a href="/admin/bookings" class="text-decoration-none">Quản lý Phiếu thuê</a></li>
+                <li class="breadcrumb-item active" aria-current="page"><%= b.booking_code %></li>
+            </ol>
+        </nav>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h2 class="h4 fw-bold mb-0">Phiếu thuê: <span class="code-badge text-primary"><%= b.booking_code %></span></h2>
+            <% if (b.status === 'PENDING') { %>
+                <span class="badge bg-warning text-dark fs-6"><i class="bi bi-hourglass-split me-1"></i>PENDING — Chờ duyệt</span>
+            <% } else if (b.status === 'CONFIRMED') { %>
+                <span class="badge bg-info text-dark fs-6"><i class="bi bi-check2-circle me-1"></i>CONFIRMED — Đã duyệt giữ máy</span>
+            <% } else if (b.status === 'IN_PROGRESS') { %>
+                <span class="badge bg-primary fs-6"><i class="bi bi-camera-video-fill me-1"></i>IN_PROGRESS — Đang cho thuê</span>
+            <% } else if (b.status === 'RETURNED') { %>
+                <span class="badge bg-secondary fs-6"><i class="bi bi-box-arrow-in-down-left me-1"></i>RETURNED — Đã trả máy, chờ hoàn cọc</span>
+            <% } else if (b.status === 'COMPLETED') { %>
+                <span class="badge bg-success fs-6"><i class="bi bi-patch-check-fill me-1"></i>COMPLETED — Đã hoàn tất &amp; đóng phiếu</span>
+            <% } else if (b.status === 'CANCELLED') { %>
+                <span class="badge bg-dark fs-6"><i class="bi bi-x-circle me-1"></i>CANCELLED — Đã hủy</span>
+            <% } %>
+
+            <% if (b.is_overdue) { %>
+                <span class="badge bg-danger fs-6"><i class="bi bi-exclamation-octagon-fill me-1"></i>ĐANG QUÁ HẠN TRẢ MÁY</span>
+            <% } %>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/admin/bookings/<%= b.id %>/print" target="_blank" class="btn btn-outline-dark fw-semibold shadow-sm">
+            <i class="bi bi-printer-fill me-1"></i>In Biên bản &amp; Hợp đồng (A4)
+        </a>
+
+        <% if (b.status === 'PENDING') { %>
+            <form action="/admin/bookings/<%= b.id %>/approve" method="POST" class="d-inline">
+                <button type="submit" class="btn btn-info text-dark fw-bold shadow-sm">
+                    <i class="bi bi-check2-circle me-1"></i>Duyệt đơn &amp; Giữ máy
+                </button>
+            </form>
+        <% } %>
+
+        <% if (b.status === 'PENDING' || b.status === 'CONFIRMED') { %>
+            <form action="/admin/bookings/<%= b.id %>/cancel" method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn hủy phiếu thuê này và giải phóng máy đã giữ?');">
+                <button type="submit" class="btn btn-outline-danger fw-semibold">
+                    <i class="bi bi-x-circle me-1"></i>Hủy đơn
+                </button>
+            </form>
+        <% } %>
+    </div>
+</div>
+
+<!-- Thanh tiến trình Vòng đời Phiếu thuê -->
+<div class="card-admin p-3 mb-4">
+    <%
+        const steps = [
+            { code: 'PENDING', label: '1. Tiếp nhận & Giữ máy' },
+            { code: 'IN_PROGRESS', label: '2. Kiểm tra & Bàn giao (Handover)' },
+            { code: 'RETURNED', label: '3. Nhận trả & Tính phí trễ/hỏng (Return)' },
+            { code: 'COMPLETED', label: '4. Hoàn trả cọc & Đóng phiếu (Settle)' }
+        ];
+        const statusOrder = { 'PENDING': 1, 'CONFIRMED': 1, 'IN_PROGRESS': 2, 'RETURNED': 3, 'COMPLETED': 4, 'CANCELLED': 0 };
+        const currentStepNum = statusOrder[b.status] || 1;
+    %>
+    <div class="row g-2 text-center">
+        <% steps.forEach((s, idx) => {
+            const stepNum = idx + 1;
+            const isDone = currentStepNum > stepNum || b.status === 'COMPLETED';
+            const isCurrent = currentStepNum === stepNum && b.status !== 'COMPLETED' && b.status !== 'CANCELLED';
+        %>
+        <div class="col-12 col-sm-6 col-md-3">
+            <div class="p-2 rounded-3 border <%= isDone ? 'bg-success-subtle border-success text-success fw-bold' : (isCurrent ? 'bg-primary text-white fw-bold shadow-sm' : 'bg-light text-muted') %>">
+                <i class="bi <%= isDone ? 'bi-check-circle-fill' : (isCurrent ? 'bi-record-circle-fill' : 'bi-circle') %> me-1"></i>
+                <span class="small"><%= s.label %></span>
+            </div>
+        </div>
+        <% }) %>
+    </div>
+</div>
+
+<!-- KHỐI 1: THÔNG TIN KHÁCH HÀNG & THỜI GIAN THUÊ -->
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="card-admin p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-person-vcard-fill text-primary me-2"></i>Thông tin Khách hàng Thuê máy</h5>
+                <% if (b.customer_id) { %>
+                    <a href="/admin/customers/<%= b.customer_id %>" class="btn btn-sm btn-link text-decoration-none">Xem hồ sơ KH →</a>
+                <% } %>
+            </div>
+            <div class="row g-3 small">
+                <div class="col-sm-6">
+                    <div class="text-muted">Họ và tên khách hàng:</div>
+                    <div class="fw-bold text-dark fs-6"><%= b.customer_name || b.full_name %></div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="text-muted">Số điện thoại:</div>
+                    <div class="fw-bold text-primary fs-6"><i class="bi bi-telephone-fill me-1"></i><%= b.customer_phone || b.phone %></div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="text-muted">Số CCCD / CMND đối chiếu:</div>
+                    <div class="fw-bold code-badge badge bg-light text-dark border fs-6"><%= b.customer_id_card || b.id_card || 'Chưa cập nhật' %></div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="text-muted">Email:</div>
+                    <div class="fw-semibold"><%= b.customer_email || b.email || '—' %></div>
+                </div>
+                <div class="col-12">
+                    <div class="text-muted">Địa chỉ liên hệ:</div>
+                    <div class="fw-semibold"><%= b.customer_address || b.address || '—' %></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card-admin p-4 h-100 <%= b.is_overdue ? 'border-danger border-2' : '' %>">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Lịch trình Thuê &amp; Thời hạn Trả</h5>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1">
+                    Chu kỳ: <%= rentalDays %> ngày
+                </span>
+            </div>
+            <div class="row g-3 small">
+                <div class="col-sm-6">
+                    <div class="text-muted">Thời điểm nhận dự kiến:</div>
+                    <div class="fw-bold text-dark fs-6"><%= formatDateTime(b.start_at) %></div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="text-muted">Thời điểm trả dự kiến:</div>
+                    <div class="fw-bold <%= b.is_overdue ? 'text-danger' : 'text-dark' %> fs-6"><%= formatDateTime(b.end_at) %></div>
+                </div>
+                <div class="col-12">
+                    <div class="text-muted">Ghi chú đơn thuê:</div>
+                    <div class="p-2 bg-light rounded border"><%= b.notes || 'Không có ghi chú đặc biệt.' %></div>
+                </div>
+            </div>
+
+            <% if (b.is_overdue) { %>
+                <div class="alert alert-danger mb-0 mt-3 py-2 px-3 small d-flex align-items-center">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 me-2"></i>
+                    <div>
+                        <strong>Đơn thuê này đã quá hạn trả!</strong>
+                        <% if (lateHours > 0) { %> Đã trễ khoảng <strong><%= lateHours %> giờ</strong>. <% } %>
+                        Hệ thống đã tự động gợi ý mức phí trả trễ <strong><%= formatCurrency(autoLateFee) %></strong> ở biểu mẫu Nhận trả bên dưới.
+                    </div>
+                </div>
+            <% } %>
+        </div>
+    </div>
+</div>
+
+<!-- KHỐI 2: DANH SÁCH THIẾT BỊ & MÁY VẬT LÝ PHÂN BỔ (allocations) -->
+<div class="card-admin overflow-hidden mb-4">
+    <div class="p-3 px-4 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-camera-reels-fill text-primary me-2"></i>Danh sách Thiết bị &amp; Máy vật lý Phân bổ (<%= allocs.length %> máy)</h5>
+            <small class="text-muted">Theo dõi chính xác Mã máy, Số Serial và thời điểm bàn giao / nhận trả thực tế</small>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Mã máy vật lý</th>
+                    <th>Số Serial</th>
+                    <th>Tên dòng thiết bị</th>
+                    <th>Phụ kiện tiêu chuẩn đi kèm</th>
+                    <th>Đơn giá / Cọc</th>
+                    <th>Trạng thái giữ máy</th>
+                    <th>Giao thực tế</th>
+                    <th>Trả thực tế</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (allocs.length === 0) { %>
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">Chưa có máy vật lý nào được phân bổ cho phiếu này.</td>
+                </tr>
+                <% } %>
+                <% allocs.forEach(al => { %>
+                <tr>
+                    <td>
+                        <a href="/admin/assets/<%= al.asset_id %>/history" class="badge bg-dark fs-6 code-badge text-decoration-none">
+                            <%= al.asset_code %>
+                        </a>
+                    </td>
+                    <td class="fw-bold text-primary code-badge"><%= al.serial_number || '—' %></td>
+                    <td>
+                        <div class="fw-bold text-dark"><%= al.product_name || al.name %></div>
+                        <div class="small text-muted">Tình trạng kho: <%= al.condition_note || 'Hoạt động tốt' %></div>
+                    </td>
+                    <td class="small text-muted" style="max-width: 260px;">
+                        <%= al.standard_accessories || 'Đầy đủ pin, sạc, nắp đậy, túi đựng' %>
+                    </td>
+                    <td class="small">
+                        <div class="fw-bold text-success"><%= formatCurrency(al.unit_rate || al.daily_rate) %>/ngày</div>
+                        <div class="text-primary">Cọc: <%= formatCurrency(al.unit_deposit || al.deposit_amount) %></div>
+                    </td>
+                    <td>
+                        <% if (al.allocation_status === 'RESERVED') { %>
+                            <span class="badge bg-warning text-dark">Đã giữ máy</span>
+                        <% } else if (al.allocation_status === 'OUT') { %>
+                            <span class="badge bg-primary">Đang giao khách</span>
+                        <% } else if (al.allocation_status === 'RETURNED') { %>
+                            <span class="badge bg-success">Đã nhận lại</span>
+                        <% } else { %>
+                            <span class="badge bg-secondary"><%= al.allocation_status %></span>
+                        <% } %>
+                    </td>
+                    <td class="small fw-semibold text-primary"><%= formatDateTime(al.handed_over_at) %></td>
+                    <td class="small fw-semibold text-success"><%= formatDateTime(al.returned_at) %></td>
+                </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- KHỐI 3: THAO TÁC NGHIỆP VỤ KIỂM TRA GIAO – TRẢ & QUYẾT TOÁN (HIỂN THỊ NỔI BẬT THEO TRẠNG THÁI PHIẾU) -->
+<% if (b.status === 'PENDING' || b.status === 'CONFIRMED') { %>
+<!-- BƯỚC NGHIỆP VỤ 1: KIỂM TRA & BÀN GIAO MÁY CHO KHÁCH -->
+<div class="card border-primary border-2 rounded-4 shadow-sm mb-4 overflow-hidden">
+    <div class="card-header bg-primary text-white py-3 px-4 d-flex flex-wrap align-items-center justify-content-between">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-box-arrow-right me-2"></i>1. Kiểm tra Thiết bị &amp; Bàn giao máy cho khách</h5>
+            <small class="opacity-90">Thực hiện đối chiếu ngoại hình, cảm biến, phụ kiện và xác nhận thu tiền thuê + tiền cọc trước khi xuất kho</small>
+        </div>
+        <span class="badge bg-white text-primary fw-bold px-3 py-2">Chuyển trạng thái → Đang thuê</span>
+    </div>
+    <div class="card-body p-4">
+        <form action="/admin/bookings/<%= b.id %>/handover" method="POST">
+            <div class="row g-4">
+                <!-- Checklist bàn giao -->
+                <div class="col-12 col-lg-6">
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-clipboard2-check text-primary me-1"></i>Checklist Kiểm tra Kỹ thuật Trước khi Giao:</h6>
+                    <div class="p-3 bg-light rounded-3 border d-flex flex-column gap-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="check_body" id="ho_body" value="PASS" checked required>
+                            <label class="form-check-label fw-semibold" for="ho_body">
+                                Ngoại hình thân máy / vỏ ống kính đạt chuẩn, đúng Số Serial phân bổ
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="check_sensor" id="ho_sensor" value="PASS" checked required>
+                            <label class="form-check-label fw-semibold" for="ho_sensor">
+                                Ống kính / Cảm biến (Sensor) sạch sẽ, không trầy xước, không mốc rễ
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="check_battery" id="ho_battery" value="PASS" checked required>
+                            <label class="form-check-label fw-semibold" for="ho_battery">
+                                Đủ Pin sạc đầy &amp; Bộ sạc tiêu chuẩn hoạt động tốt
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="check_accessories" id="ho_acc" value="PASS" checked required>
+                            <label class="form-check-label fw-semibold" for="ho_acc">
+                                Đủ Nắp đậy (Cap/Hood), Dây đeo, Thẻ nhớ / Túi đựng chống sốc đi kèm
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <label class="form-label fw-semibold">Ghi chú biên bản bàn giao</label>
+                        <textarea name="condition_notes" class="form-control" rows="2" placeholder="VD: Đã test máy trực tiếp cùng khách hàng, sensor sạch, giao đủ 2 pin FZ100 + sạc đôi + túi.">Đã kiểm tra trực tiếp cùng khách hàng: Máy hoạt động hoàn hảo, sensor/kính sạch đẹp, giao đủ pin sạc và phụ kiện tiêu chuẩn.</textarea>
+                    </div>
+                </div>
+
+                <!-- Xác nhận thu tiền thuê + tiền cọc -->
+                <div class="col-12 col-lg-6">
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-cash-coin text-success me-1"></i>Xác nhận Thu Tiền thuê &amp; Tiền đặt cọc:</h6>
+                    <div class="p-3 bg-success-subtle border border-success-subtle rounded-3 mb-3">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Tổng phí thuê (<%= rentalDays %> ngày):</span>
+                            <strong class="text-dark"><%= formatCurrency(b.total_rental_fee) %></strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Tiền đặt cọc bảo đảm thiết bị:</span>
+                            <strong class="text-primary"><%= formatCurrency(b.total_deposit_fee) %></strong>
+                        </div>
+                        <hr class="my-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">Tổng số tiền thu lúc giao máy:</span>
+                            <span class="h5 fw-bold text-success mb-0"><%= formatCurrency(Number(b.total_rental_fee || 0) + Number(b.total_deposit_fee || 0)) %></span>
+                        </div>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="collect_now" id="ho_collect" value="1" <%= (collectedRental >= Number(b.total_rental_fee) && collectedDeposit >= Number(b.total_deposit_fee)) ? '' : 'checked' %>>
+                        <label class="form-check-label fw-bold text-dark" for="ho_collect">
+                            Tự động ghi sổ thu đủ Tiền thuê (<%= formatCurrency(b.total_rental_fee) %>) + Tiền cọc (<%= formatCurrency(b.total_deposit_fee) %>)
+                            <% if (collectedDeposit > 0) { %>
+                                <span class="badge bg-success ms-1">Đã thu trước: <%= formatCurrency(collectedRental + collectedDeposit) %></span>
+                            <% } %>
+                        </label>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-semibold">Phương thức thanh toán</label>
+                            <select name="payment_method" class="form-select">
+                                <option value="BANK_TRANSFER">Chuyển khoản Ngân hàng</option>
+                                <option value="CASH">Tiền mặt tại quầy</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-semibold">Mã tham chiếu / Số chứng từ</label>
+                            <input type="text" name="reference_code" class="form-control" placeholder="VD: VCB-882910">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow">
+                        <i class="bi bi-check2-all me-1"></i>Xác nhận Bàn giao Thiết bị (Chuyển sang Đang thuê)
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<% } else if (b.status === 'IN_PROGRESS') { %>
+<!-- BƯỚC NGHIỆP VỤ 2: KIỂM TRA THIẾT BỊ KHI NHẬN TRẢ & TÍNH PHÍ PHÁT SINH -->
+<div class="card border-warning border-2 rounded-4 shadow-sm mb-4 overflow-hidden">
+    <div class="card-header bg-warning text-dark py-3 px-4 d-flex flex-wrap align-items-center justify-content-between">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-box-arrow-in-down-left me-2"></i>2. Kiểm tra Thiết bị khi Nhận trả &amp; Tính phí phát sinh</h5>
+            <small>Đối chiếu tình trạng máy lúc trả so với lúc giao, tự động tính phí trả trễ và ghi nhận phí bồi thường hư hỏng (nếu có)</small>
+        </div>
+        <span class="badge bg-dark text-white fw-bold px-3 py-2">Chuyển trạng thái → Đã trả máy</span>
+    </div>
+    <div class="card-body p-4">
+        <form action="/admin/bookings/<%= b.id %>/return" method="POST">
+            <div class="row g-4">
+                <!-- Cột trái: Checklist lúc trả & Chọn trạng thái kho tiếp theo -->
+                <div class="col-12 col-lg-6">
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-clipboard2-pulse text-primary me-1"></i>Checklist Kiểm tra Máy Khi Khách Trả:</h6>
+                    <div class="p-3 bg-light rounded-3 border d-flex flex-column gap-2 mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="check_body" id="ret_body" value="PASS" checked>
+                            <label class="form-check-label fw-semibold" for="ret_body">
+                                Ngoại hình thân máy nguyên vẹn, không cấn móp / rơi vỡ
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="check_sensor" id="ret_sensor" value="PASS" checked>
+                            <label class="form-check-label fw-semibold" for="ret_sensor">
+                                Thấu kính / Cảm biến (Sensor) sạch, không trầy xước hay dính bụi bẩn nặng
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="check_accessories" id="ret_acc" value="PASS" checked>
+                            <label class="form-check-label fw-semibold" for="ret_acc">
+                                Trả đủ phụ kiện đi kèm (Pin zin, sạc, nắp cap trước/sau, hood, thẻ nhớ, dây đeo)
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Trạng thái Kho tiếp theo của thiết bị sau khi nhận trả</label>
+                        <select name="next_asset_status" class="form-select fw-semibold">
+                            <option value="ACTIVE" selected>Đưa về kho sẵn sàng cho thuê tiếp</option>
+                            <option value="MAINTENANCE">Chuyển sang bảo dưỡng / vệ sinh / sửa chữa</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="form-label fw-semibold">Ghi chú biên bản tình trạng máy lúc trả</label>
+                        <textarea name="condition_notes" class="form-control" rows="2" placeholder="Ghi rõ tình trạng máy khi nhận lại hoặc chi tiết lỗi/mất phụ kiện nếu có...">Khách hoàn trả thiết bị đầy đủ phụ kiện, ngoại hình và cảm biến nguyên vẹn đạt chuẩn.</textarea>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Tính phí trả trễ & Phí bồi thường hư hỏng -->
+                <div class="col-12 col-lg-6">
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-calculator-fill text-danger me-1"></i>Tính Phí Trả Trễ &amp; Bồi Thường Hư Hỏng / Mất Phụ Kiện:</h6>
+
+                    <div class="p-3 rounded-3 bg-light border mb-3">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-danger">
+                                Phí trả trễ hạn (VNĐ)
+                                <% if (autoLateFee > 0) { %>
+                                    <span class="badge bg-danger ms-1">Gợi ý tự động: <%= formatCurrency(autoLateFee) %></span>
+                                <% } else { %>
+                                    <span class="badge bg-success ms-1">Đúng hạn (0 ₫)</span>
+                                <% } %>
+                            </label>
+                            <input type="number" name="late_fee" class="form-control fw-bold text-danger fs-5" value="<%= autoLateFee %>" min="0" step="10000">
+                            <div class="form-text small">
+                                <i class="bi bi-info-circle me-1"></i>Công thức: Trễ &le; 30 phút miễn phí; Trễ từ 30 phút – 6 giờ tính 50% đơn giá ngày; Trễ &gt; 6 giờ tính tròn theo số ngày trễ &times; 150% đơn giá ngày. Nhân viên có thể điều chỉnh linh hoạt.
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="form-label fw-bold text-dark">Phí bồi thường hư hỏng / mất phụ kiện (VNĐ)</label>
+                            <input type="number" name="damage_fee" class="form-control fw-bold text-dark fs-5" value="<%= b.total_damage_fee || 0 %>" min="0" step="10000" placeholder="Nhập 0 nếu máy nguyên vẹn">
+                            <div class="form-text small">
+                                Nhập số tiền khấu trừ nếu phát hiện mất nắp lens, hỏng pin, trầy kính hoặc cấn móp thân máy.
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-warning btn-lg w-100 fw-bold text-dark shadow">
+                        <i class="bi bi-box-arrow-in-down-left me-1"></i>Xác nhận Nhận lại Thiết bị &amp; Chốt Kiểm tra
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<% } else if (b.status === 'RETURNED') { %>
+<!-- BƯỚC NGHIỆP VỤ 3: ĐỐI SOÁT & QUYẾT TOÁN HOÀN TRẢ TIỀN CỌC -->
+<div class="card border-success border-2 rounded-4 shadow-sm mb-4 overflow-hidden">
+    <div class="card-header bg-success text-white py-3 px-4 d-flex flex-wrap align-items-center justify-content-between">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-cash-stack me-2"></i>3. Đối soát Tài chính &amp; Quyết toán Hoàn trả Tiền cọc</h5>
+            <small class="opacity-90">Thiết bị đã được thu hồi về kho. Thực hiện khấu trừ phí phát sinh (nếu có) và hoàn trả tiền cọc cho khách</small>
+        </div>
+        <span class="badge bg-white text-success fw-bold px-3 py-2">Chuyển trạng thái → Hoàn tất</span>
+    </div>
+    <div class="card-body p-4">
+        <form action="/admin/bookings/<%= b.id %>/settle" method="POST">
+            <div class="row g-4 align-items-center">
+                <div class="col-12 col-lg-7">
+                    <div class="p-3 rounded-3 bg-light border">
+                        <h6 class="fw-bold text-dark mb-3">Bảng tính Đối soát Hoàn trả Tiền cọc:</h6>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">1. Tiền đặt cọc đã thu của khách:</span>
+                            <strong class="text-primary fs-6"><%= formatCurrency(collectedDeposit) %></strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">2. Trừ phí trả trễ:</span>
+                            <strong class="text-danger">- <%= formatCurrency(b.total_late_fee || 0) %></strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">3. Trừ phí bồi thường hư hỏng:</span>
+                            <strong class="text-danger">- <%= formatCurrency(b.total_damage_fee || 0) %></strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">4. Tổng phụ phí khấu trừ:</span>
+                            <strong class="text-danger"><%= formatCurrency(totalExtraFees) %></strong>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center pt-3">
+                            <span class="fw-bold text-dark fs-6">SỐ TIỀN CỌC HOÀN LẠI CHO KHÁCH:</span>
+                            <span class="h3 fw-bold text-success mb-0"><%= formatCurrency(remainingDepositToRefund) %></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-5">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Số tiền cọc thực hoàn (VNĐ)</label>
+                        <input type="number" name="refund_amount" class="form-control fw-bold text-success fs-5" value="<%= remainingDepositToRefund %>" min="0">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-semibold">Phương thức hoàn cọc</label>
+                            <select name="payment_method" class="form-select">
+                                <option value="BANK_TRANSFER">Chuyển khoản</option>
+                                <option value="CASH">Tiền mặt</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-semibold">Mã giao dịch hoàn tiền</label>
+                            <input type="text" name="reference_code" class="form-control" placeholder="VD: VCB-REF-001">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Ghi chú quyết toán</label>
+                        <input type="text" name="note" class="form-control" value="Hoàn trả tiền cọc sau khi khấu trừ phụ phí (nếu có) và đóng hợp đồng">
+                    </div>
+                    <button type="submit" class="btn btn-success btn-lg w-100 fw-bold shadow">
+                        <i class="bi bi-patch-check-fill me-1"></i>Xác nhận Hoàn cọc &amp; Đóng Phiếu Thuê
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<% } %>
+
+<!-- KHỐI 4: LỊCH SỬ BIÊN BẢN KIỂM TRA THIẾT BỊ (inspections - Đối chiếu song song HANDOVER & RETURN) -->
+<div class="card-admin overflow-hidden mb-4">
+    <div class="p-3 px-4 border-bottom bg-light d-flex align-items-center justify-content-between">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-clipboard2-data-fill text-primary me-2"></i>Lịch sử Biên bản Kiểm tra Thiết bị (Lúc Giao &amp; Lúc Trả)</h5>
+            <small class="text-muted">Minh chứng kỹ thuật rõ ràng giúp bảo vệ quyền lợi cửa hàng và khách thuê</small>
+        </div>
+        <span class="badge bg-secondary"><%= insList.length %> biên bản</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Loại biên bản</th>
+                    <th>Mã máy &amp; Serial</th>
+                    <th>Thời điểm kiểm tra</th>
+                    <th>Kết quả Checklist</th>
+                    <th>Ghi chú tình trạng</th>
+                    <th>Phí hỏng đề xuất</th>
+                    <th>Người kiểm tra</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (insList.length === 0) { %>
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">Chưa có biên bản kiểm tra nào được lập cho phiếu thuê này.</td>
+                </tr>
+                <% } %>
+                <% insList.forEach(ins => {
+                    const chk = parseChecklist(ins.checklist_result);
+                %>
+                <tr>
+                    <td>
+                        <% if (ins.inspection_type === 'HANDOVER') { %>
+                            <span class="badge bg-primary"><i class="bi bi-box-arrow-right me-1"></i>Biên bản Bàn giao</span>
+                        <% } else { %>
+                            <span class="badge bg-success"><i class="bi bi-box-arrow-in-down-left me-1"></i>Biên bản Nhận trả</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <span class="badge bg-dark code-badge"><%= ins.asset_code || ('Máy #' + ins.allocation_id) %></span>
+                        <% if (ins.serial_number) { %>
+                            <div class="small text-muted code-badge"><%= ins.serial_number %></div>
+                        <% } %>
+                    </td>
+                    <td class="small fw-semibold"><%= formatDateTime(ins.inspected_at) %></td>
+                    <td class="small">
+                        <% if (chk) { %>
+                            <div class="d-flex flex-wrap gap-1">
+                                <% Object.entries(chk).forEach(([k, v]) => { %>
+                                    <span class="badge bg-light text-dark border"><%= k %>: <strong><%= v %></strong></span>
+                                <% }) %>
+                            </div>
+                        <% } else { %>
+                            <span class="text-muted"><%= ins.checklist_result || 'Đạt chuẩn' %></span>
+                        <% } %>
+                    </td>
+                    <td><%= ins.condition_notes || '—' %></td>
+                    <td class="fw-bold <%= Number(ins.damage_fee_proposed) > 0 ? 'text-danger' : 'text-muted' %>">
+                        <%= formatCurrency(ins.damage_fee_proposed || 0) %>
+                    </td>
+                    <td class="small text-muted"><%= ins.inspector_name || 'Nhân viên cửa hàng' %></td>
+                </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- KHỐI 5: BẢNG TỔNG HỢP TÀI CHÍNH & SỔ GIAO DỊCH (payments) -->
+<div class="row g-4">
+    <!-- Bảng Tổng hợp Tài chính -->
+    <div class="col-12 col-lg-5">
+        <div class="card-admin p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-receipt text-success me-2"></i>Tổng hợp Quyết toán Tài chính</h5>
+            <div class="d-flex flex-column gap-2 small">
+                <div class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Phí thuê thiết bị (<%= rentalDays %> ngày):</span>
+                    <strong class="text-dark fs-6"><%= formatCurrency(b.total_rental_fee) %></strong>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Tiền đặt cọc yêu cầu:</span>
+                    <strong class="text-primary fs-6"><%= formatCurrency(b.total_deposit_fee) %></strong>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Phí trả trễ hạn:</span>
+                    <strong class="text-danger"><%= formatCurrency(b.total_late_fee || 0) %></strong>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Phí bồi thường hư hỏng:</span>
+                    <strong class="text-danger"><%= formatCurrency(b.total_damage_fee || 0) %></strong>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom bg-light px-2 rounded">
+                    <span class="fw-semibold">Đã thu tiền thuê:</span>
+                    <strong class="text-success"><%= formatCurrency(collectedRental) %></strong>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom bg-light px-2 rounded">
+                    <span class="fw-semibold">Đã thu tiền cọc:</span>
+                    <strong class="text-primary"><%= formatCurrency(collectedDeposit) %></strong>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom bg-light px-2 rounded">
+                    <span class="fw-semibold">Đã hoàn trả tiền cọc:</span>
+                    <strong class="text-secondary"><%= formatCurrency(refundedDeposit) %></strong>
+                </div>
+            </div>
+
+            <!-- Form ghi nhận thêm giao dịch thu/chi thủ công -->
+            <hr class="my-3">
+            <h6 class="fw-bold small text-uppercase text-muted mb-2">Ghi nhận bổ sung giao dịch Thu / Chi</h6>
+            <form action="/admin/bookings/<%= b.id %>/payment" method="POST" class="row g-2">
+                <div class="col-sm-6">
+                    <select name="payment_type" class="form-select form-select-sm" required>
+                        <option value="RENTAL_PAYMENT">Thu tiền thuê (RENTAL_PAYMENT)</option>
+                        <option value="DEPOSIT_COLLECT">Thu tiền cọc (DEPOSIT_COLLECT)</option>
+                        <option value="DEPOSIT_DEDUCT">Khấu trừ cọc (DEPOSIT_DEDUCT)</option>
+                        <option value="DEPOSIT_REFUND">Hoàn tiền cọc (DEPOSIT_REFUND)</option>
+                    </select>
+                </div>
+                <div class="col-sm-6">
+                    <select name="payment_method" class="form-select form-select-sm">
+                        <option value="BANK_TRANSFER">Chuyển khoản</option>
+                        <option value="CASH">Tiền mặt</option>
+                    </select>
+                </div>
+                <div class="col-sm-6">
+                    <input type="number" name="amount" class="form-control form-control-sm" placeholder="Số tiền (VNĐ)" min="1000" required>
+                </div>
+                <div class="col-sm-6">
+                    <input type="text" name="reference_code" class="form-control form-control-sm" placeholder="Mã GD (VD: VCB-102)">
+                </div>
+                <div class="col-12">
+                    <input type="text" name="note" class="form-control form-control-sm" placeholder="Ghi chú phiếu thu/chi...">
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-sm btn-outline-primary w-100 fw-semibold">
+                        <i class="bi bi-plus-circle me-1"></i>Thêm bản ghi sổ quỹ
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Sổ giao dịch (payments) -->
+    <div class="col-12 col-lg-7">
+        <div class="card-admin overflow-hidden h-100">
+            <div class="p-3 px-4 border-bottom bg-light d-flex align-items-center justify-content-between">
+                <h5 class="fw-bold mb-0"><i class="bi bi-journal-album text-primary me-2"></i>Sổ Giao Dịch Thanh Toán &amp; Tiền Cọc (<%= payList.length %>)</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Loại giao dịch</th>
+                            <th>Hình thức &amp; Mã GD</th>
+                            <th>Diễn giải</th>
+                            <th class="text-end">Số tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (payList.length === 0) { %>
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-muted">Chưa có giao dịch thanh toán nào được ghi nhận.</td>
+                        </tr>
+                        <% } %>
+                        <% payList.forEach(pm => { %>
+                        <tr>
+                            <td class="small text-muted"><%= formatDateTime(pm.created_at) %></td>
+                            <td>
+                                <% if (pm.payment_type === 'RENTAL_PAYMENT') { %>
+                                    <span class="badge bg-success">Thu tiền thuê</span>
+                                <% } else if (pm.payment_type === 'DEPOSIT_COLLECT') { %>
+                                    <span class="badge bg-primary">Thu tiền cọc</span>
+                                <% } else if (pm.payment_type === 'DEPOSIT_REFUND') { %>
+                                    <span class="badge bg-info text-dark">Hoàn trả cọc</span>
+                                <% } else { %>
+                                    <span class="badge bg-danger">Thu phụ phí (<%= pm.payment_type %>)</span>
+                                <% } %>
+                            </td>
+                            <td class="small">
+                                <div class="fw-semibold"><%= pm.payment_method %></div>
+                                <div class="text-muted code-badge"><%= pm.reference_code || '—' %></div>
+                            </td>
+                            <td class="small"><%= pm.note || '—' %></td>
+                            <td class="text-end fw-bold <%= pm.payment_type === 'DEPOSIT_REFUND' ? 'text-danger' : 'text-success' %>">
+                                <%= pm.payment_type === 'DEPOSIT_REFUND' ? '-' : '+' %><%= formatCurrency(pm.amount) %>
+                            </td>
+                        </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<%- include('../partials/admin-footer') %>

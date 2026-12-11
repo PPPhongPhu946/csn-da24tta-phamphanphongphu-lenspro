@@ -1,0 +1,77 @@
+<%- include('../partials/client-header') %>
+
+<section class="py-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow rounded-4 overflow-hidden">
+          <div class="card-header bg-dark text-white p-4 border-0">
+            <div class="d-flex align-items-center gap-3">
+              <span class="lp-brand-icon">
+                <i class="bi bi-person-plus-fill"></i>
+              </span>
+              <div>
+                <h4 class="mb-0 fw-bolder">Đăng Ký Tài Khoản Khách Thuê Thiết Bị</h4>
+                <small class="text-secondary">Lưu trữ sẵn thông tin định danh để đặt giữ máy ảnh & ống kính nhanh chóng chỉ trong 30 giây</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body p-4 p-md-5">
+            <form action="/register" method="POST">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-secondary">Họ và tên đầy đủ <span class="text-danger">*</span></label>
+                  <input type="text" name="full_name" class="form-control" placeholder="VD: Trần Minh Khôi" required>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-secondary">Tên đăng nhập <span class="text-danger">*</span></label>
+                  <input type="text" name="username" class="form-control" placeholder="VD: minhkhoi99" required>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-secondary">Số điện thoại <span class="text-danger">*</span></label>
+                  <input type="tel" name="phone" class="form-control" placeholder="VD: 0918234567" required>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-secondary">Số CCCD / CMND <span class="text-danger">*</span></label>
+                  <input type="text" name="id_card" class="form-control" placeholder="Nhập 12 số CCCD gắn chip" required>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-secondary">Địa chỉ Email</label>
+                  <input type="email" name="email" class="form-control" placeholder="email@example.com">
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-secondary">Mật khẩu <span class="text-danger">*</span></label>
+                  <input type="password" name="password" class="form-control" placeholder="Tối thiểu 6 ký tự" required>
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label small fw-bold text-secondary">Địa chỉ liên hệ <span class="text-danger">*</span></label>
+                  <input type="text" name="address" class="form-control" placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố..." required>
+                </div>
+
+                <div class="col-12 mt-4">
+                  <button type="submit" class="btn btn-amber btn-lg w-100 py-3 rounded-3 fw-bold shadow-sm">
+                    <i class="bi bi-check2-circle me-2"></i>Hoàn Tất Đăng Ký Tài Khoản
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <div class="text-center small text-muted mt-4 pt-3 border-top">
+              Đã có tài khoản trên hệ thống?
+              <a href="/login" class="fw-bold text-warning text-decoration-none ms-1">Đăng nhập ngay <i class="bi bi-arrow-right"></i></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('../partials/client-footer') %>

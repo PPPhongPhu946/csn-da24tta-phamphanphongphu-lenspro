@@ -1,0 +1,213 @@
+<%- include('../partials/client-header') %>
+
+<%
+  const items = (typeof cartItems !== 'undefined' && Array.isArray(cartItems))
+    ? cartItems
+    : ((typeof cart !== 'undefined' && Array.isArray(cart)) ? cart : []);
+
+  const curStart = (typeof start_at !== 'undefined' && start_at)
+    ? start_at
+    : (typeof cartDates !== 'undefined' && cartDates && cartDates.start_at ? cartDates.start_at : '');
+  const curEnd = (typeof end_at !== 'undefined' && end_at)
+    ? end_at
+    : (typeof cartDates !== 'undefined' && cartDates && cartDates.end_at ? cartDates.end_at : '');
+
+  const days = (typeof rentalDays !== 'undefined' && Number(rentalDays) > 0) ? Number(rentalDays) : 1;
+  const cust = (typeof customer !== 'undefined' && customer) ? customer : ((typeof user !== 'undefined' && user) ? user : {});
+
+  const fmtMoney = (typeof formatCurrency === 'function')
+    ? formatCurrency
+    : (n) => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+
+  let calcRentalFee = 0;
+  let calcDepositFee = 0;
+  items.forEach(item => {
+    const qty = Number(item.quantity || item.qty || 1);
+    calcRentalFee += Number(item.daily_rate || 0) * qty * days;
+    calcDepositFee += Number(item.deposit_amount || 0) * qty;
+  });
+
+  const finalRentalFee = (typeof totalRentalFee !== 'undefined') ? Number(totalRentalFee) : calcRentalFee;
+  const finalDepositFee = (typeof totalDepositFee !== 'undefined') ? Number(totalDepositFee) : calcDepositFee;
+  const grandTotal = finalRentalFee + finalDepositFee;
+%>
+
+<section class="py-4 bg-dark text-white">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <span class="badge bg-warning text-dark mb-1">BƯỚC HOÀN TẤT ĐẶT GIỮ MÁY</span>
+        <h2 class="fw-bolder mb-0">Xác Nhận Thông Tin Đặt Thuê Thiết Bị</h2>
+      </div>
+      <a href="/cart" class="btn btn-outline-light btn-sm rounded-3">
+        <i class="bi bi-arrow-left me-1"></i>Quay lại giỏ thuê
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="py-4">
+  <div class="container">
+    <form action="/checkout" method="POST">
+      <div class="row g-4">
+        <!-- CỘT TRÁI: THÔNG TIN KHÁCH HÀNG & THỜI GIAN NHẬN TRẢ -->
+        <div class="col-lg-7">
+          <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 px-4 border-bottom">
+              <h5 class="mb-0 fw-bold"><i class="bi bi-person-vcard text-warning me-2"></i>1. Thông Tin Người Thuê Thiết Bị</h5>
+              <small class="text-muted">Thông tin dùng để lập hợp đồng / biên bản bàn giao máy và đối chiếu CCCD khi nhận thiết bị.</small>
+            </div>
+            <div class="card-body p-4">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Họ và tên người thuê <span class="text-danger">*</span></label>
+                  <input type="text" name="full_name" value="<%= cust.full_name || '' %>" class="form-control" placeholder="VD: Nguyễn Văn Minh" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Số điện thoại liên hệ <span class="text-danger">*</span></label>
+                  <input type="tel" name="phone" value="<%= cust.phone || '' %>" class="form-control" placeholder="VD: 0909123456" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Số CCCD / Định danh cá nhân <span class="text-danger">*</span></label>
+                  <input type="text" name="id_card" value="<%= cust.id_card || '' %>" class="form-control" placeholder="Nhập 12 số CCCD gắn chip" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold">Địa chỉ Email</label>
+                  <input type="email" name="email" value="<%= cust.email || '' %>" class="form-control" placeholder="email@example.com">
+                </div>
+                <div class="col-12">
+                  <label class="form-label small fw-bold">Địa chỉ nơi ở / Đơn vị công tác <span class="text-danger">*</span></label>
+                  <input type="text" name="address" value="<%= cust.address || '' %>" class="form-control" placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố..." required>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+              <div>
+                <h5 class="mb-0 fw-bold"><i class="bi bi-calendar-check text-warning me-2"></i>2. Thời Gian Nhận – Trả Thiết Bị</h5>
+                <small class="text-muted">Tính đủ 24 giờ = 01 ngày thuê kể từ thời điểm nhận máy</small>
+              </div>
+              <span class="badge bg-warning text-dark fs-6"><%= days %> ngày thuê</span>
+            </div>
+            <div class="card-body p-4">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-success">Thời gian nhận máy <span class="text-danger">*</span></label>
+                  <input type="datetime-local" name="start_at" value="<%= curStart %>" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-danger">Thời gian trả máy dự kiến <span class="text-danger">*</span></label>
+                  <input type="datetime-local" name="end_at" value="<%= curEnd %>" class="form-control" required>
+                </div>
+                <div class="col-12">
+                  <label class="form-label small fw-bold">Ghi chú thêm cho kỹ thuật viên</label>
+                  <textarea name="notes" rows="2" class="form-control" placeholder="VD: Nhờ sạc đầy 2 viên pin, chuẩn bị sẵn thẻ nhớ hoặc lấy máy lúc 8h sáng..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Điều khoản xác nhận kiểm tra thiết bị -->
+          <div class="card border-0 shadow-sm rounded-4 bg-white">
+            <div class="card-body p-4">
+              <h6 class="fw-bold text-dark mb-2"><i class="bi bi-shield-check text-success me-2"></i>Cam kết & Quy định bàn giao</h6>
+              <ul class="small text-secondary mb-3 ps-3">
+                <li class="mb-1">Khi nhận máy tại cửa hàng, quý khách sẽ cùng nhân viên kiểm tra <strong>Số Serial thực tế</strong> và tích chọn <strong>Biên bản kiểm tra lúc bàn giao</strong>.</li>
+                <li class="mb-1">Khoản <strong>Tiền cọc bảo đảm</strong> được cửa hàng giữ hộ và <strong>hoàn trả ngay</strong> sau khi quý khách trả thiết bị và hoàn tất biên bản kiểm tra lúc nhận trả.</li>
+                <li>Miễn phí 30 phút ân hạn trả trễ đầu tiên; quá thời gian trên hệ thống tự động tính phí trả trễ theo quy định.</li>
+              </ul>
+              <div class="form-check p-3 rounded-3 bg-light border">
+                <input class="form-check-input ms-0 me-2" type="checkbox" id="agreePolicyCheck" required checked>
+                <label class="form-check-label small fw-semibold text-dark" for="agreePolicyCheck">
+                  Tôi đã đọc và đồng ý với quy trình đồng kiểm thiết bị, quy định đặt cọc và chính sách đền bù của <strong>LensPro Rental Vĩnh Long</strong>.
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CỘT PHẢI: TÓM TẮT CHI TIẾT ĐƠN THUÊ & TÁCH BẠCH TÀI CHÍNH -->
+        <div class="col-lg-5">
+          <div class="card border-0 shadow rounded-4 sticky-lg-top" style="top: 90px; z-index: 10;">
+            <div class="card-header bg-dark text-white py-3 px-4 rounded-top-4">
+              <h5 class="mb-0 fw-bold"><i class="bi bi-file-earmark-text text-warning me-2"></i>Tóm Tắt Phiếu Đặt Thuê</h5>
+            </div>
+            <div class="card-body p-4">
+              <div class="mb-3">
+                <div class="small fw-bold text-uppercase text-secondary mb-2">Danh sách thiết bị (<%= items.length %> dòng)</div>
+                <div class="d-flex flex-column gap-2">
+                  <% items.forEach(item => {
+                    const qty = Number(item.quantity || item.qty || 1);
+                    const subRental = Number(item.daily_rate || 0) * qty * days;
+                    const subDeposit = Number(item.deposit_amount || 0) * qty;
+                  %>
+                    <div class="p-3 rounded-3 bg-light border small">
+                      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <strong class="text-dark"><%= item.name %></strong>
+                        <span class="badge bg-dark">x<%= qty %> máy</span>
+                      </div>
+                      <div class="d-flex justify-content-between text-muted">
+                        <span>Phí thuê (<%= fmtMoney(item.daily_rate) %> × <%= days %> ngày × <%= qty %>):</span>
+                        <strong class="text-primary"><%= fmtMoney(subRental) %></strong>
+                      </div>
+                      <div class="d-flex justify-content-between text-muted">
+                        <span>Tiền cọc bảo đảm (<%= fmtMoney(item.deposit_amount) %> × <%= qty %>):</span>
+                        <strong class="text-dark"><%= fmtMoney(subDeposit) %></strong>
+                      </div>
+                    </div>
+                  <% }) %>
+                </div>
+              </div>
+
+              <!-- BẢNG TÁCH BẠCH PHÍ THUÊ DỊCH VỤ & TIỀN CỌC BẢO ĐẢM -->
+              <div class="border-top pt-3 mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="text-secondary small">Chu kỳ tính phí:</span>
+                  <strong class="text-dark"><%= days %> ngày (24h/ngày)</strong>
+                </div>
+
+                <div class="p-3 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 mb-2">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <div class="fw-bold text-primary small">PHÍ THUÊ DỊCH VỤ</div>
+                      <div class="text-muted" style="font-size: 0.75rem;">Chi phí thuê thiết bị thực tế</div>
+                    </div>
+                    <div class="fs-5 fw-bolder text-primary"><%= fmtMoney(finalRentalFee) %></div>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-3 bg-success bg-opacity-10 border border-success border-opacity-25 mb-3">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <div class="fw-bold text-success small">TIỀN CỌC BẢO ĐẢM TÀI SẢN</div>
+                      <div class="text-success" style="font-size: 0.75rem;"><i class="bi bi-arrow-return-left me-1"></i>Sẽ được hoàn lại khi trả máy</div>
+                    </div>
+                    <div class="fs-5 fw-bolder text-success"><%= fmtMoney(finalDepositFee) %></div>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-4" style="background: #fffbeb; border: 2px solid #f59e0b;">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                      <div class="fw-bold text-dark small text-uppercase">Tổng tạm thu khi bàn giao</div>
+                      <small class="text-muted">(Phí thuê + Tiền cọc)</small>
+                    </div>
+                    <div class="fs-4 fw-bolder text-danger"><%= fmtMoney(grandTotal) %></div>
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-amber btn-lg w-100 py-3 rounded-3 fw-bold shadow">
+                <i class="bi bi-check2-circle me-2"></i>Hoàn Tất Đặt Thuê Thiết Bị
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<%- include('../partials/client-footer') %>
